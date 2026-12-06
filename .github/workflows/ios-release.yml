@@ -1,12 +1,12 @@
 # =============================================================================
-# 上智生のミカタ — iOS release (signed IPA, optional TestFlight upload)
+# 青学生のミカタ — iOS release (signed IPA, optional TestFlight upload)
 # =============================================================================
 # Manual-signing build for App Store / TestFlight.
 #
 # Required GitHub Secrets (Settings > Secrets and variables > Actions):
 #   BUILD_CERTIFICATE_BASE64      base64 of the Apple Distribution .p12
 #   P12_PASSWORD                  password of that .p12
-#   BUILD_PROVISION_PROFILE_BASE64  base64 of the "Mikata App Store"
+#   BUILD_PROVISION_PROFILE_BASE64  base64 of the "Aoyama App Store"
 #                                   .mobileprovision
 #   KEYCHAIN_PASSWORD             any new password (CI throwaway keychain)
 # Optional (enables the TestFlight upload step; skipped when unset):
@@ -14,8 +14,8 @@
 #   ASC_ISSUER_ID                 App Store Connect API issuer id
 #   ASC_API_KEY_BASE64            base64 of the AuthKey_<id>.p8
 #
-# Team: 58RP7QNSTN (HYUTA MIWA). Bundle ID: com.yotuya.mikata.
-# Profile name: "Mikata App Store" (App Store provisioning profile).
+# Team: 58RP7QNSTN (HYUTA MIWA). Bundle ID: com.aoyama.mikata.
+# Profile name: "Aoyama App Store" (App Store provisioning profile).
 # =============================================================================
 
 name: iOS release (signed IPA)
@@ -26,7 +26,7 @@ on:
 env:
   NATIVE_DIR: native
   TEAM_ID: 58RP7QNSTN
-  PROFILE_NAME: Mikata App Store
+  PROFILE_NAME: Aoyama App Store
 
 jobs:
   build-ios-release:
@@ -94,23 +94,28 @@ jobs:
             <true/>
             <key>provisioningProfiles</key>
             <dict>
-              <key>com.yotuya.mikata</key>
+              <key>com.aoyama.mikata</key>
               <string>${PROFILE_NAME}</string>
             </dict>
           </dict>
           </plist>
           EOF
 
+      # Signing is scoped to the App target's Release build settings in
+      # project.pbxproj (team / Manual / "Apple Distribution" /
+      # "Aoyama App Store"). Do NOT pass signing settings as xcodebuild
+      # command-line overrides: they apply to EVERY target in the build,
+      # including SPM package targets, which reject provisioning
+      # profiles and fail the archive with exit code 65.
       - name: Archive (manual signing)
         working-directory: ${{ env.NATIVE_DIR }}
         run: |
+          grep -nE "CODE_SIGN_IDENTITY|CODE_SIGN_STYLE|DEVELOPMENT_TEAM|PROVISIONING_PROFILE_SPECIFIER" ios/App/App.xcodeproj/project.pbxproj
           xcodebuild -project ios/App/App.xcodeproj \
             -scheme App \
             -configuration Release \
             -archivePath $RUNNER_TEMP/App.xcarchive \
-            DEVELOPMENT_TEAM=${TEAM_ID} \
-            CODE_SIGN_STYLE=Manual \
-            PROVISIONING_PROFILE_SPECIFIER="${PROFILE_NAME}" \
+            CURRENT_PROJECT_VERSION="${{ github.run_number }}" \
             clean archive
 
       - name: Export IPA
@@ -138,6 +143,13 @@ jobs:
             exit 0
           fi
           mkdir -p ~/.appstoreconnect/private_keys
-          echo -n "$ASC_API_KEY_BASE64" | base64 --decode -o ~/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID}.p8
+          KEY_PATH=~/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID}.p8
+          echo "ASC key material: $(printf '%s' "$ASC_API_KEY_BASE64" | wc -c) bytes, starts with: $(printf '%s' "$ASC_API_KEY_BASE64" | head -c 12)"
+          if printf '%s' "$ASC_API_KEY_BASE64" | grep -q 'BEGIN PRIVATE KEY'; then
+            printf '%s' "$ASC_API_KEY_BASE64" > "$KEY_PATH"
+          else
+            printf '%s' "$ASC_API_KEY_BASE64" | tr -dc 'A-Za-z0-9+/=' | base64 --decode -o "$KEY_PATH"
+          fi
+          head -1 "$KEY_PATH"
           IPA_PATH=$(ls $RUNNER_TEMP/export/*.ipa | head -1)
           xcrun altool --upload-app -f "$IPA_PATH" -t ios --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"
