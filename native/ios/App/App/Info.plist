@@ -7,7 +7,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
-        <string>青学生�Eミカタ</string>
+        <string>青学生のミカタ</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -67,9 +67,9 @@
 	<key>UIViewControllerBasedStatusBarAppearance</key>
 	<true/>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>授業の出席記録をサポ�Eトするため、キャンパス冁E��ぁE��か�E判定に位置惁E��を使ぁE��す、E/string>
+	<string>授業の出席記録をサポートするため、キャンパス内にいるかの判定に位置情報を使います。</string>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
-	<string>アプリを閉じてぁE��間も、キャンパスに着ぁE��タイミングで出席記録をサポ�Eトするために位置惁E��を使ぁE��す。位置惁E��がサーバ�Eに送られたり、保存されたりすることはありません、E/string>
+	<string>アプリを閉じている間も、キャンパスに着いたタイミングで出席記録をサポートするために位置情報を使います。位置情報がサーバーに送られたり、保存されたりすることはありません。</string>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>location</string>
