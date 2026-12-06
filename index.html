@@ -3189,6 +3189,45 @@ html[data-appearance="light"] #tt-grid .cell.empty::after{color:#e0e0e5}</style>
 html[data-appearance="dark"] #sheet-course, html[data-appearance="dark"] #sheet-edit-course, html[data-appearance="dark"] #sheet-course .screen, html[data-appearance="dark"] #sheet-edit-course .screen{ --d-surface:#2b2b34 !important; --d-track:#3a3a46 !important; --d-divider:rgba(255,255,255,.16) !important; }
 html[data-appearance="light"] #sheet-course, html[data-appearance="light"] #sheet-edit-course, html[data-appearance="light"] #sheet-course .screen, html[data-appearance="light"] #sheet-edit-course .screen{ --d-surface:#efeff2 !important; --d-track:#dedee4 !important; --d-divider:rgba(110,110,125,.30) !important; }
 </style>
+<style id="cd-tabs-style">
+/* 2026-12-06 授業詳細タブ (概要 / シラバス) */
+.course-tabs{ display:flex; margin:14px 2px 12px; border-bottom:1px solid var(--app-line); }
+.course-tabs .ctab{ flex:1; border:0; background:none; font-family:inherit; font-size:15px; font-weight:600; color:#737579; padding:9px 0 10px; cursor:pointer; position:relative; -webkit-tap-highlight-color:transparent; }
+.course-tabs .ctab.on{ color:var(--claret); font-weight:700; }
+.course-tabs .ctab.on::after{ content:""; position:absolute; left:0; right:0; bottom:-1px; height:2.5px; background:var(--claret); border-radius:2px; }
+.ctab-page[hidden]{ display:none; }
+
+/* 2026-12-06 出席管理カード (1枚に統合) */
+.att-card{ background:#EFEFF2; border:1px solid var(--app-line); border-radius:18px; padding:14px 14px 8px; margin-bottom:12px; }
+html[data-appearance="dark"] .att-card{ background:#1C1C22; }
+@media (prefers-color-scheme: dark){ html:not([data-appearance="dark"]) .att-card{ background:#1C1C22; } }
+.att-card-h{ font-size:15px; font-weight:700; color:#25272A; margin:0 2px 8px; }
+html[data-appearance="dark"] .att-card-h{ color:#F2F2F4; }
+.att-card .att-row{ margin-bottom:6px; gap:4px; }
+.att-card .att{ background:transparent !important; border:0 !important; box-shadow:none !important; min-height:0 !important; padding:6px 2px 4px; display:flex; flex-direction:column; align-items:center; gap:1px; border-radius:10px; }
+.att-card .att b{ order:1; font-size:26px; line-height:1.15; }
+.att-card .att span{ order:2; font-size:12px; font-weight:600; }
+.att-card .att small{ order:3; font-size:9.5px; line-height:1.3; }
+.att-card .att[data-att="a"], .att-card .att[data-att="a"] b, .att-card .att[data-att="a"] span{ color:#2F9E5F; }
+.att-card .att[data-att="l"], .att-card .att[data-att="l"] b, .att-card .att[data-att="l"] span{ color:#BC8419; }
+.att-card .att[data-att="x"], .att-card .att[data-att="x"] b, .att-card .att[data-att="x"] span{ color:#C24B54; }
+.att-card .att-csq, .att-card .att-csq b, .att-card .att-csq span{ color:#565B60; }
+.att-card .att-csq small{ color:#999C9F; }
+.att-card .sem-open-btn{ margin-top:8px; }
+
+/* 2026-12-06 詳細画面の反転配色: グレー背景 + 白カード */
+html[data-appearance="light"] #sheet-course, html[data-appearance="light"] #sheet-course .screen{ background:#F7F7F6 !important; }
+@media (prefers-color-scheme: light){ html:not([data-appearance="dark"]) #sheet-course, html:not([data-appearance="dark"]) #sheet-course .screen{ background:#F7F7F6 !important; } }
+html[data-appearance="light"] #sheet-course{ --app-ink:#303030; --app-sub:#6B6B6B; }
+@media (prefers-color-scheme: light){ html:not([data-appearance="dark"]) #sheet-course{ --app-ink:#303030; --app-sub:#6B6B6B; } }
+html[data-appearance="light"] #sheet-course .panel, html[data-appearance="light"] #sheet-course .kf, html[data-appearance="light"] #sheet-course .mini-rows, html[data-appearance="light"] #sheet-course .att-card{ background:#FFFFFF !important; border-color:transparent !important; box-shadow:none !important; }
+@media (prefers-color-scheme: light){ html:not([data-appearance="dark"]) #sheet-course .panel, html:not([data-appearance="dark"]) #sheet-course .kf, html:not([data-appearance="dark"]) #sheet-course .mini-rows, html:not([data-appearance="dark"]) #sheet-course .att-card{ background:#FFFFFF !important; border-color:transparent !important; box-shadow:none !important; } }
+
+/* 2026-12-06 授業計画の部見出し行（第一部/第二部…。タップ不可・出欠なし） */
+#sheet-course .plan li.plan-part{ font-weight:700; cursor:default; background:var(--d-surface); margin-top:6px; }
+#sheet-course .plan li.plan-part:first-child{ margin-top:0; }
+#sheet-course .plan li.plan-note{ color:var(--app-sub); cursor:default; }
+</style>
 <style id="att-limit-style">
 .sg-limit-btn{ font:inherit; font-weight:800; color:var(--claret); background:none; border:0; border-bottom:1.5px dotted var(--claret); padding:0 1px; cursor:pointer; }
 .sg-editing{ display:inline-flex; align-items:center; gap:5px; flex-wrap:wrap; }
@@ -3678,7 +3717,7 @@ html[data-appearance="light"] .pd-act-del{ background:#fbe0e4; color:#93303f; }
 #view-announce .adm-row.ann-unread .adm-t{ font-weight:800; color:var(--app-ink); }
 #view-announce .adm-row.ann-read .adm-t{ font-weight:600; color:var(--app-sub); }
 #view-announce .adm-row.ann-read .adm-c{ color:var(--app-sub); }
-</style><style id="ann-appbar-fix">/* 第39弾：時間割バーのお知らせベル。未読バッジはドロワー項目と共通の .ann-unread を右上のドット表示にする */ .ann-unread[hidden]{ display:none !important; } #view-tt .appbar #btn-ann{ position:relative; } #view-tt .appbar #btn-ann .ann-dot{ position:absolute; top:-5px; right:-6px; margin:0; min-width:17px; height:17px; padding:0 5px; font-size:10px; } /* タイトル位置の補正（第40弾で再計算）：ベル追加（+52px）とマップピン削除（−52px）が相殺するため補正は不要。右列 ann(44)+cal(44)+gear(38)＋gap 分は第39弾以前と同幅で、ピル中心オフセットは従来どおり */ #view-tt .appbar .sem-pill{ margin-left:0; }</style><style id="admin-user">#view-admin-user{ padding:6px 10px 0; } #view-admin-user .tk2-bar-title{ flex:1; text-align:center; font-size:15.5px; font-weight:800; color:var(--app-ink); } #view-admin-user .rev-wrap{ padding:2px 2px 24px; display:flex; flex-direction:column; gap:16px; } .adm-searchrow{ display:flex; gap:8px; margin-bottom:10px; } .adm-searchrow .adm-filter{ flex:1; margin-bottom:0; } .adm-gobtn{ border:1.5px solid var(--app-line); background:var(--app-card); color:var(--app-ink); border-radius:12px; padding:0 16px; font:inherit; font-size:14px; font-weight:700; cursor:pointer; flex:none; } .adm-hit{ display:flex; align-items:center; gap:8px; width:100%; box-sizing:border-box; text-align:left; background:var(--app-card); border:1px solid var(--app-line); border-radius:14px; padding:12px 14px; font:inherit; cursor:pointer; color:var(--app-ink); } .adm-hit-main{ flex:1; min-width:0; display:flex; flex-direction:column; gap:2px; } .admu-prof{ background:var(--app-card); border:1px solid var(--app-line); border-radius:14px; padding:12px 14px; display:flex; flex-direction:column; gap:4px; }</style><style id="admin35">#view-admin-dash .tk2-bar-title, #view-admin-announce .tk2-bar-title, #view-admin-logs .tk2-bar-title, #view-admin-feedback .tk2-bar-title, #view-feedback .tk2-bar-title{ flex:1; text-align:center; font-size:15.5px; font-weight:800; color:var(--app-ink); } #view-admin-dash, #view-admin-announce, #view-admin-logs, #view-admin-feedback, #view-feedback{ padding:6px 10px 0; } #view-admin-dash .rev-wrap, #view-admin-announce .rev-wrap, #view-admin-logs .rev-wrap, #view-admin-feedback .rev-wrap, #view-feedback .rev-wrap{ padding:2px 2px 24px; display:flex; flex-direction:column; gap:16px; } .adm-btn.armed{ background:var(--claret); color:#fff; border-color:var(--claret); } .admd-stats{ display:grid; grid-template-columns:1fr 1fr; gap:10px; } .admd-stat{ background:var(--app-card); border:1px solid var(--app-line); border-radius:14px; padding:14px; display:flex; flex-direction:column; gap:3px; } .admd-num{ font-size:24px; font-weight:800; color:var(--app-ink); line-height:1.15; } .admd-lab{ font-size:12px; font-weight:700; color:var(--app-sub); } .admd-line{ display:flex; justify-content:space-between; gap:10px; font-size:13.5px; color:var(--app-ink); padding:5px 2px; border-bottom:1px solid var(--app-line); } .admd-line:last-child{ border-bottom:none; } .admd-line b{ font-weight:800; } .adm-input, .adm-textarea, .adm-select{ width:100%; box-sizing:border-box; padding:11px 12px; border:1.5px solid var(--app-line); border-radius:12px; font:inherit; font-size:14px; background:var(--app-card); color:var(--app-ink); } .adm-textarea{ min-height:110px; resize:vertical; line-height:1.6; } .adm-form{ display:flex; flex-direction:column; gap:10px; } .adm-chip{ display:inline-block; font-size:11px; font-weight:800; color:var(--claret); border:1.5px solid var(--claret); border-radius:999px; padding:1px 8px; } .adm-chip.done{ color:var(--app-sub); border-color:var(--app-line); } #announce-banner{ background:var(--claret-soft); border:1px solid var(--claret); border-radius:14px; padding:12px 14px; margin:0 0 10px; display:flex; gap:10px; align-items:flex-start; } #announce-banner[hidden]{ display:none; } .ann-main{ flex:1; min-width:0; } .ann-t{ font-size:14px; font-weight:800; color:var(--app-ink); } .ann-b{ font-size:13px; color:var(--app-ink); line-height:1.65; margin-top:3px; white-space:pre-wrap; } .ann-x{ border:none; background:none; color:var(--app-sub); font-size:18px; font-weight:700; cursor:pointer; padding:0 2px; line-height:1; flex:none; }</style><style id="edit-ov-style">.eov-row{ display:flex; gap:8px; } .eov-row input, .eov-row select{ flex:1; min-width:0; padding:10px; border-radius:10px; border:1.5px solid var(--app-line); font:inherit; font-size:14px; background:var(--app-card,#fff); color:var(--app-ink); } .eov-item{ display:flex; justify-content:space-between; align-items:center; margin-top:8px; font-size:13px; font-weight:700; color:var(--app-ink); }</style>
+</style><style id="ann-appbar-fix">/* 第39弾：時間割バーのお知らせベル。未読バッジはドロワー項目と共通の .ann-unread を右上のドット表示にする */ .ann-unread[hidden]{ display:none !important; } #view-tt .appbar #btn-ann{ position:relative; } #view-tt .appbar #btn-ann .ann-dot{ position:absolute; top:-5px; right:-6px; margin:0; min-width:17px; height:17px; padding:0 5px; font-size:10px; } /* タイトル位置の補正（第40弾で再計算）：ベル追加（+52px）とマップピン削除（−52px）が相殺するため補正は不要。右列 ann(44)+cal(44)+gear(38)＋gap 分は第39弾以前と同幅で、ピル中心オフセットは従来どおり */ #view-tt .appbar .sem-pill{ margin-left:0; }</style><style id="admin-user">#view-admin-user{ padding:6px 10px 0; } #view-admin-user .tk2-bar-title{ flex:1; text-align:center; font-size:15.5px; font-weight:800; color:var(--app-ink); } #view-admin-user .rev-wrap{ padding:2px 2px 24px; display:flex; flex-direction:column; gap:16px; } .adm-searchrow{ display:flex; gap:8px; margin-bottom:10px; } .adm-searchrow .adm-filter{ flex:1; margin-bottom:0; } .adm-gobtn{ border:1.5px solid var(--app-line); background:var(--app-card); color:var(--app-ink); border-radius:12px; padding:0 16px; font:inherit; font-size:14px; font-weight:700; cursor:pointer; flex:none; } .adm-hit{ display:flex; align-items:center; gap:8px; width:100%; box-sizing:border-box; text-align:left; background:var(--app-card); border:1px solid var(--app-line); border-radius:14px; padding:12px 14px; font:inherit; cursor:pointer; color:var(--app-ink); } .adm-hit-main{ flex:1; min-width:0; display:flex; flex-direction:column; gap:2px; } .admu-prof{ background:var(--app-card); border:1px solid var(--app-line); border-radius:14px; padding:12px 14px; display:flex; flex-direction:column; gap:4px; }</style><style id="admin35">#view-admin-dash .tk2-bar-title, #view-admin-announce .tk2-bar-title, #view-admin-ad .tk2-bar-title, #view-admin-logs .tk2-bar-title, #view-admin-feedback .tk2-bar-title, #view-feedback .tk2-bar-title{ flex:1; text-align:center; font-size:15.5px; font-weight:800; color:var(--app-ink); } #view-admin-dash, #view-admin-announce, #view-admin-ad, #view-admin-logs, #view-admin-feedback, #view-feedback{ padding:6px 10px 0; } #view-admin-dash .rev-wrap, #view-admin-announce .rev-wrap, #view-admin-ad .rev-wrap, #view-admin-logs .rev-wrap, #view-admin-feedback .rev-wrap, #view-feedback .rev-wrap{ padding:2px 2px 24px; display:flex; flex-direction:column; gap:16px; } .adm-btn.armed{ background:var(--claret); color:#fff; border-color:var(--claret); } .admd-stats{ display:grid; grid-template-columns:1fr 1fr; gap:10px; } .admd-stat{ background:var(--app-card); border:1px solid var(--app-line); border-radius:14px; padding:14px; display:flex; flex-direction:column; gap:3px; } .admd-num{ font-size:24px; font-weight:800; color:var(--app-ink); line-height:1.15; } .admd-lab{ font-size:12px; font-weight:700; color:var(--app-sub); } .admd-line{ display:flex; justify-content:space-between; gap:10px; font-size:13.5px; color:var(--app-ink); padding:5px 2px; border-bottom:1px solid var(--app-line); } .admd-line:last-child{ border-bottom:none; } .admd-line b{ font-weight:800; } .adm-input, .adm-textarea, .adm-select{ width:100%; box-sizing:border-box; padding:11px 12px; border:1.5px solid var(--app-line); border-radius:12px; font:inherit; font-size:14px; background:var(--app-card); color:var(--app-ink); } .adm-textarea{ min-height:110px; resize:vertical; line-height:1.6; } .adm-form{ display:flex; flex-direction:column; gap:10px; } .adm-chip{ display:inline-block; font-size:11px; font-weight:800; color:var(--claret); border:1.5px solid var(--claret); border-radius:999px; padding:1px 8px; } .adm-chip.done{ color:var(--app-sub); border-color:var(--app-line); } #announce-banner{ background:var(--claret-soft); border:1px solid var(--claret); border-radius:14px; padding:12px 14px; margin:0 0 10px; display:flex; gap:10px; align-items:flex-start; } #announce-banner[hidden]{ display:none; } .ann-main{ flex:1; min-width:0; } .ann-t{ font-size:14px; font-weight:800; color:var(--app-ink); } .ann-b{ font-size:13px; color:var(--app-ink); line-height:1.65; margin-top:3px; white-space:pre-wrap; } .ann-x{ border:none; background:none; color:var(--app-sub); font-size:18px; font-weight:700; cursor:pointer; padding:0 2px; line-height:1; flex:none; }</style><style id="edit-ov-style">.eov-row{ display:flex; gap:8px; } .eov-row input, .eov-row select{ flex:1; min-width:0; padding:10px; border-radius:10px; border:1.5px solid var(--app-line); font:inherit; font-size:14px; background:var(--app-card,#fff); color:var(--app-ink); } .eov-item{ display:flex; justify-content:space-between; align-items:center; margin-top:8px; font-size:13px; font-weight:700; color:var(--app-ink); }</style>
 <style id="task-flat-top">#view-task .appbar .abar-btn, #view-task .appbar .friend-add-btn{ background:transparent !important; border-color:transparent !important; box-shadow:none !important; }
 #view-task .appbar .abar-btn, #view-task .appbar .friend-add-btn{ width:38px !important; height:38px !important; min-width:38px !important; min-height:38px !important; padding:0 !important; }
 #view-task .appbar .friend-add-btn svg{ width:28px !important; height:28px !important; }
@@ -3791,6 +3830,11 @@ html[data-appearance="light"] .pd-act-del{ background:#fbe0e4; color:#93303f; }
 #sheet-course .hero-edit-btn{ top: calc(16px + var(--sat)) !important; }
 </style>
 
+<style id="adad-seg-style">
+.adad-chips{ display:flex; flex-wrap:wrap; gap:6px; }
+.adad-chip{ border:1px solid var(--line, #ddd); background:var(--card, #fff); color:var(--app-ink, #333); border-radius:999px; padding:6px 12px; font-size:13px; font-weight:600; cursor:pointer; }
+.adad-chip.on{ background:#104862; border-color:#104862; color:#fff; }
+</style>
 <style id="appmode-fix-style">
 html.app-standalone .wrap{ max-width:none !important; padding:0 !important; }
 html.app-standalone .wrap > *:not(.stage){ display:none !important; }
@@ -3888,6 +3932,7 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
 
           <!-- ============ 時間割 ============ -->
           <div class="screen view on" id="view-tt">
+            <div class="tt-fill">
             <div class="appbar">
               <button class="abar-btn btn-menu" type="button" aria-label="メニューを開く" aria-expanded="false"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 8h16M4 16h16"/></svg></button>
               <div class="sem-pill">秋学期</div>
@@ -3902,6 +3947,7 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
             <div class="tt-dash" id="tt-deadlines" hidden></div>
             <div class="tt" id="tt-grid" role="grid" aria-label="週間時間割"></div>
             <div class="credits-bar" id="tt-credits-bar" aria-label="今学期の合計単位数。タップで内訳を開閉"></div>
+            </div>
           </div>
 
           <!-- ============ シラバス ============ -->
@@ -4252,6 +4298,10 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
           <div class="screen view" id="view-admin-announce">
             <div class="appbar"><button class="abar-btn" id="adma-back" type="button" aria-label="マイページへ戻る"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><div class="tk2-bar-title">お知らせ配信</div><button class="abar-btn" type="button" style="visibility:hidden" aria-hidden="true" tabindex="-1"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button></div>
             <div class="rev-wrap" id="adma-body"></div>
+          </div>
+          <div class="screen view" id="view-admin-ad">
+            <div class="appbar"><button class="abar-btn" id="adad-back" type="button" aria-label="マイページへ戻る"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><div class="tk2-bar-title">広告配信</div><button class="abar-btn" type="button" style="visibility:hidden" aria-hidden="true" tabindex="-1"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button></div>
+            <div class="rev-wrap" id="adad-body"></div>
           </div>
           <div class="screen view" id="view-admin-logs">
             <div class="appbar"><button class="abar-btn" id="adml-back" type="button" aria-label="マイページへ戻る"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><div class="tk2-bar-title">削除ログ</div><button class="abar-btn" type="button" style="visibility:hidden" aria-hidden="true" tabindex="-1"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button></div>
@@ -6517,6 +6567,7 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
             <div class="set-group">
               <button type="button" class="set-row" id="me-admin-dash-open"><span class="set-lb">ダッシュボード</span><span class="set-chev">›</span></button>
               <button type="button" class="set-row" id="me-admin-announce-open"><span class="set-lb">お知らせ配信</span><span class="set-chev">›</span></button>
+              <button type="button" class="set-row" id="me-admin-ad-open"><span class="set-lb">広告配信</span><span class="set-chev">›</span></button>
               <button type="button" class="set-row" id="me-admin-logs-open"><span class="set-lb">削除ログ</span><span class="set-chev">›</span></button>
               <button type="button" class="set-row" id="me-admin-feedback-open"><span class="set-lb">フィードバック</span><span class="set-chev">›</span></button>
             </div>
@@ -6834,6 +6885,70 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
       var SEGCOLORS = ["#104862","#0e7c7b","#3d5a99","#8a8f3d","#7a4f9d","#cf6f92","#96613a","#e08a2e"] /*AOYAMA-MOCK-SEGCOLORS-READABLE*/;
       var attState = {}; /* code -> {a,l,x} (derived from per-session records) */
       var sessState = {}; /* code -> { planIndex: "a"|"l"|"x" } : which session was missed is kept, not just a count */
+      /* ===== 出欠レコード同期エンジン attRec (提供元 master から移植、Aoyama master6) =====
+         attRec[meetingId] = {s, src:"man"|"auto", ts} が永続化の正。
+         sessState は本人記録の作業用ビュー（キーは meeting 連番）。
+         Aoyama の plan は1行=1回に分解済みのため plan index がそのまま
+         meeting 連番になり、meetingId(c, idx) が既存の sessState キーと
+         一対一に対応する。Offering ID は Aoyama 用 "aoyama|2026|<term>|<code>"。
+         plan-meta / 開催日計算（meetingsTotal / meetingDate / NO_CLASS_DATES
+         など）は同期エンジンが使わないため移植しない（提供元の分離モデル
+         の一部。NO_CLASS_DATES は提供元の学年暦そのもので青山には使えない）。 */
+      var attRec = {};
+      var attDel = {};
+      var sessTs = {};   /* code -> { meetingIdx: 操作時刻 } 本人記録の操作時刻（保存時刻ではない） */
+      function touchSess(code, idx){ if (!sessTs[code]) sessTs[code] = {}; sessTs[code][idx] = Date.now(); }
+      function offeringKey(c){ return "aoyama|2026|" + c.term + "|" + c.code; }
+      function meetingId(c, mi){ return offeringKey(c) + "#" + (mi + 1); }
+      function collectAttRec(){
+        var now = Date.now(), next = {};
+        Object.keys(sessState).forEach(function(code){
+          var c = byCode(code); if (!c) return;
+          Object.keys(sessState[code]).forEach(function(k){
+            var mid = meetingId(c, parseInt(k, 10)), st = sessState[code][k], prev = attRec[mid];
+            var opTs = (sessTs[code] && sessTs[code][k]) || null;
+            next[mid] = { s: st, src: "man", ts: opTs || ((prev && prev.s === st && prev.src === "man") ? prev.ts : now) };
+          });
+        });
+        geoAutos.forEach(function(d){
+          var c = byCode(d.code); if (!c) return;
+          if (sessState[d.code] && sessState[d.code][d.sessIdx]) return;
+          var mid = meetingId(c, d.sessIdx); if (next[mid]) return;
+          next[mid] = { s: d.kind, src: "auto", ts: d.ts || now };
+        });
+        Object.keys(attRec).forEach(function(mid){ if (!next[mid] && !attDel[mid]) attDel[mid] = now; });
+        Object.keys(next).forEach(function(mid){ delete attDel[mid]; });
+        attRec = next;
+        return attRec;
+      }
+      function rebuildAttViews(){
+        var man = {}, autos = [];
+        Object.keys(attRec).forEach(function(mid){
+          var rec = attRec[mid], hash = mid.lastIndexOf("#"); if (hash < 0) return;
+          var parts = mid.slice(0, hash).split("|"), code = parts[3], seq = parseInt(mid.slice(hash + 1), 10);
+          if (!code || !seq) return;
+          if (rec.src === "auto") autos.push({ code: code, sessIdx: seq - 1, kind: rec.s, why: "geo", ts: rec.ts });
+          else { if (!man[code]) man[code] = {}; man[code][seq - 1] = rec.s; }
+        });
+        sessState = man;
+        geoAutos = autos;
+      }
+      /* レコード単位の競合解決: 本人記録は自動記録に勝ち、同種は新しい方が勝つ。
+         削除は tombstone の時刻が記録より新しければ勝つ（削除した記録を復活させない）。 */
+      function mergeAttRecs(a, b, aDel, bDel){
+        var rec = {}, del = {}, ids = {};
+        [a, b].forEach(function(m){ Object.keys(m || {}).forEach(function(k){ ids[k] = 1; }); });
+        [aDel, bDel].forEach(function(m){ Object.keys(m || {}).forEach(function(k){ ids[k] = 1; }); });
+        Object.keys(ids).forEach(function(id){
+          var ra = (a || {})[id], rb = (b || {})[id], win = null;
+          if (ra && rb) win = (ra.src !== rb.src) ? (ra.src === "man" ? ra : rb) : (ra.ts >= rb.ts ? ra : rb);
+          else win = ra || rb || null;
+          var dmax = Math.max((aDel || {})[id] || 0, (bDel || {})[id] || 0);
+          if (win && win.ts >= dmax) rec[id] = win;
+          else if (dmax) del[id] = dmax;
+        });
+        return { rec: rec, del: del };
+      }
       /* ---------- location auto-record (B案: 自分の位置だけ使う・共有なし):
          no dedicated screen, no confirmation step. Appears only as: settings
          (My tab) and the detection chip (next-class strip). The student's own
@@ -8782,6 +8897,77 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
         }
         openCourseFull(code, day, period);
       }
+      function splitCourseTabs(){
+        var body = document.getElementById("course-body");
+        if (!body || body.querySelector(".course-tabs")) return;
+        var tabs = document.createElement("div");
+        tabs.className = "course-tabs"; tabs.setAttribute("role", "tablist");
+        tabs.innerHTML = '<button type="button" class="ctab" data-ctab="gaiyo" role="tab">概要</button><button type="button" class="ctab" data-ctab="syl" role="tab">シラバス</button>';
+        var pgG = document.createElement("div"); pgG.className = "ctab-page"; pgG.id = "ctab-gaiyo";
+        var pgS = document.createElement("div"); pgS.className = "ctab-page"; pgS.id = "ctab-syl";
+        var kids = Array.prototype.slice.call(body.children);
+        var anchor = null;
+        kids.forEach(function(el){
+          if (el.classList.contains("course-hero") || el.classList.contains("chg-status")) { anchor = el; return; }
+          var toSyl = false;
+          if (el.classList.contains("keyfacts") || el.classList.contains("mini-rows")) toSyl = false;
+          else if (el.classList.contains("panel")){
+            var ph = el.querySelector(".ph");
+            var t = ph ? ph.textContent : "";
+            toSyl = !(t.indexOf("スケジュール") === 0);
+          }
+          else if (el.classList.contains("att-row") || el.classList.contains("sem-open-btn") || el.classList.contains("edit-row")) toSyl = false;
+          else toSyl = true;
+          (toSyl ? pgS : pgG).appendChild(el);
+        });
+        if (anchor && anchor.nextSibling){ body.insertBefore(tabs, anchor.nextSibling); }
+        else body.appendChild(tabs);
+        body.appendChild(pgG); body.appendChild(pgS);
+        var attRow = pgG.querySelector(".att-row");
+        if (attRow){
+          var card = document.createElement("div"); card.className = "att-card";
+          var hd = document.createElement("div"); hd.className = "att-card-h"; hd.textContent = "出席管理";
+          attRow.parentNode.insertBefore(card, attRow);
+          card.appendChild(hd); card.appendChild(attRow);
+          var semBtn = pgG.querySelector(".sem-open-btn");
+          if (semBtn) card.appendChild(semBtn);
+        }
+        function show(name){
+          window.__courseTab = name;
+          tabs.querySelectorAll(".ctab").forEach(function(b){ b.classList.toggle("on", b.getAttribute("data-ctab") === name); });
+          pgG.hidden = name !== "gaiyo";
+          pgS.hidden = name !== "syl";
+        }
+        tabs.querySelectorAll(".ctab").forEach(function(b){
+          b.addEventListener("click", function(){ show(b.getAttribute("data-ctab")); });
+        });
+        show(window.__courseTab === "syl" ? "syl" : "gaiyo");
+      }
+
+      function planPartSplit(topic){
+        var t = String(topic || "");
+        var m = t.match(/第([一二三四五六七八九十]+)部/);
+        if (!m) return null;
+        var idx = t.indexOf(m[0]);
+        var before = t.slice(0, idx);
+        if (before.indexOf("教科書") >= 0) return null;
+        var after = t.slice(idx + m[0].length);
+        if (/^[長課係局会章節]/.test(after)) return null;
+        if (/^[0-9０-９]/.test(after) && /章/.test(after.slice(0, 3))) return null;
+        if (!/^(?:[①-⑳：:、。，．\s　／\/（\(]|$)/.test(after)) return null;
+        var head = m[0], cutLen = m[0].length, rest = after;
+        if (/^[：:]/.test(after)){
+          var title = after.slice(1).split(/（|\(|、|。/)[0].replace(/^[\s　]+|[\s　]+$/g, "");
+          if (title && title.length <= 24){
+            head = m[0] + "：" + title;
+            cutLen = m[0].length + 1 + title.length;
+            rest = after.slice(1 + title.length);
+          }
+        }
+        var remain = (before + rest).replace(/[\s　]{2,}/g, " ").replace(/ ([（\(])/g, "$1").replace(/^[／、\s　]+/, "").replace(/[\s　]+$/, "");
+        return { part: m[0], head: head, remain: remain };
+      }
+
       function openCourseFull(code, day, period){
         var c = null;
         if (day != null && period != null){
@@ -8816,15 +9002,23 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
         if (!gradHtml && c.grading && c.grading.length){ /*AOYAMA-MOCK-GRADING-TEXT*/ var gtxt = c.grading.filter(function(g){ return g && g[0]; }).map(function(g){ var gn2 = (g[1] && g[1] !== "\uFF08なし\uFF09" && g[1] !== "なし") ? g[1] : ""; return '<li><span>'+esc(g[0])+(gn2?'<span class="gn">'+esc(gn2)+'</span>':"")+'</span></li>'; }).join(""); if (gtxt) gradHtml = '<ul class="grade-legend">' + gtxt + '</ul>'; }
         if (!sessState[code]) sessState[code] = {};
         var SESS_LABEL = { a:"出席", l:"遅刻", x:"欠席", c:"休講" };
-        var planHtml = '<ol class="plan">' + c.plan.map(function(w, idx){
+        var planHtml = (function(){
+          var curPart = null, rows = [];
+          c.plan.forEach(function(w, idx){
+            var topic = w[1], extra = "";
+            var ps = planPartSplit(topic);
+            if (ps){ if (ps.part !== curPart){ curPart = ps.part; extra = '<li class="sess plan-part"><span>'+esc(ps.head)+'</span></li>'; } if (ps.remain) topic = ps.remain; }
           var cur = (w[0]===curWeekFor(c.term));
           var sv = sessState[code][idx] || "";
           var auto = (!sv && geoEnabled && geoPerCourse[code] !== false) ? autoRecordFor(code, idx) : null;
           if (auto){
-            return '<li class="sess has-auto'+(cur?' cur':"")+'" data-sess="'+idx+'" role="button" tabindex="0" aria-label="第'+w[0]+'回は青山キャンパスにいた記録から自動で「'+SESS_LABEL[auto.kind]+'」と記録されています（タップで本人記録に直せます）"><span class="wn">'+w[0]+'</span><span>'+esc(w[1])+'<span class="auto-badge">青山で自動</span></span>'+(cur?'<span class="thisweek">今週</span>':"")+'<span class="sess-chip s'+(auto.kind==="a"?"aa":"al")+'" data-chip="'+idx+'"'+(cur?' style="margin-left:6px"':"")+'>'+GEO_AUTO_LABEL[auto.kind]+'</span></li>';
-          }
-          return '<li class="sess'+(cur?' cur':"")+'" data-sess="'+idx+'" role="button" tabindex="0" aria-label="第'+w[0]+'回の出欠を記録（タップで 出席→遅刻→欠席→休講→未記録）"><span class="wn">'+w[0]+'</span><span>'+esc(w[1])+'</span>'+(cur?'<span class="thisweek">今週</span>':"")+'<span class="sess-chip '+(sv?("s"+sv):"")+'" data-chip="'+idx+'"'+(cur?' style="margin-left:6px"':"")+'>'+(sv?SESS_LABEL[sv]:"未記録")+'</span></li>';
-        }).join("") + '</ol>';
+            rows.push(extra + '<li class="sess has-auto'+(cur?' cur':"")+'" data-sess="'+idx+'" role="button" tabindex="0" aria-label="第'+w[0]+'回は青山キャンパスにいた記録から自動で「'+SESS_LABEL[auto.kind]+'」と記録されています（タップで本人記録に直せます）"><span class="wn">'+w[0]+'</span><span>'+esc(topic)+'<span class="auto-badge">青山で自動</span></span>'+(cur?'<span class="thisweek">今週</span>':"")+'<span class="sess-chip s'+(auto.kind==="a"?"aa":"al")+'" data-chip="'+idx+'"'+(cur?' style="margin-left:6px"':"")+'>'+GEO_AUTO_LABEL[auto.kind]+'</span></li>');
+            } else {
+            rows.push(extra + '<li class="sess'+(cur?' cur':"")+'" data-sess="'+idx+'" role="button" tabindex="0" aria-label="第'+w[0]+'回の出欠を記録（タップで 出席→遅刻→欠席→休講→未記録）"><span class="wn">'+w[0]+'</span><span>'+esc(topic)+'</span>'+(cur?'<span class="thisweek">今週</span>':"")+'<span class="sess-chip '+(sv?("s"+sv):"")+'" data-chip="'+idx+'"'+(cur?' style="margin-left:6px"':"")+'>'+(sv?SESS_LABEL[sv]:"未記録")+'</span></li>');
+            }
+          });
+          return '<ol class="plan">' + rows.join("") + '</ol>';
+        })();
         var ck = CHECK_LABEL[c.check];
         function attBoxHTML(kind, label, val){
           return '<button type="button" class="att att-tap" data-att="'+kind+'" aria-label="'+label+'：タップで1回分を記録、長押しで調整"><span>'+label+'</span><b data-cnt="'+kind+'">'+val+'</b><small>タップで+1</small></button>';
@@ -8939,6 +9133,7 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
             '<p class="src-note" style="margin-top:8px">出典：青山学院大学 講義内容検索「シラバス参照」2026年度・登録コード '+c.code+'（公式サイト経由・ログイン不要で公開）</p></div>' +
           '<button class="sem-open-btn" id="sem-open-btn" type="button"><span><span class="sob-main">学期の出欠を確認</span><span class="sob-sub">'+'全回の一覧をまとめて確認' +'</span></span>'+(unrecCount(code, c, st) > 0 ? '<span class="sob-badge">未記録'+unrecCount(code, c, st)+'件</span>' : '')+'<span class="sob-arr" aria-hidden="true">›</span></button>' +
           '<div class="edit-row"><button class="btn-del" id="del-btn">'+(isPlaced(c)?"時間割から削除":"削除")+'</button></div>';
+        splitCourseTabs();
         document.getElementById("sheet-course").classList.add("on");
         document.querySelector("#sheet-course .screen").scrollTop = 0;
         function paintSess(){
@@ -8989,6 +9184,7 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
               var val = btn.getAttribute("data-sp-val") || "";
               if (!sessState[code]) sessState[code] = {};
               if (val) sessState[code][idx] = val; else delete sessState[code][idx];
+              touchSess(code, idx);
               attState[code] = sessCounts(code);
               geoAutos = geoAutos.filter(function(d){ return !(d.code === code && d.sessIdx === idx); });
               try { if (typeof __save === "function") __save(); } catch (e) {}
@@ -9012,7 +9208,7 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
                  result becomes a manual record (absolute). The auto entry is consumed,
                  and the detail is re-rendered so badge/chip switch to the manual style. */
               var nxt = auto.kind === "a" ? "l" : "x";
-              sessState[code2][idx] = nxt;
+              sessState[code2][idx] = nxt; touchSess(code2, idx);
               attState[code2] = sessCounts(code2);
               geoAutos = geoAutos.filter(function(d){ return !(d.code===code2 && d.sessIdx===idx); });
               var scEl = document.querySelector("#sheet-course .screen");
@@ -9026,6 +9222,7 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
             var cur = sessState[code2][idx] || "";
             var next = cur === "" ? "a" : cur === "a" ? "l" : cur === "l" ? "x" : cur === "x" ? "c" : "";
             if (next) sessState[code2][idx] = next; else delete sessState[code2][idx];
+            touchSess(code2, idx);
             paintSess();
            
           }
@@ -9520,6 +9717,7 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
         var next = order[(order.indexOf(cur) + 1) % order.length];
         if (!sessState[code]) sessState[code] = {};
         if (next) sessState[code][s.planIdx] = next; else delete sessState[code][s.planIdx];
+        touchSess(code, s.planIdx);
         attState[code] = sessCounts(code);
         geoAutos = geoAutos.filter(function(d){ return !(d.code===code && d.sessIdx===s.planIdx); });
         renderSem(code);
@@ -9530,6 +9728,7 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
         var sess = semSessions(code)[idx]; if (!sess || sess.src === "hon") return;
         if (!sessState[code]) sessState[code] = {};
         sessState[code][sess.planIdx] = val;
+        touchSess(code, sess.planIdx);
         attState[code] = sessCounts(code);
         /* a manual fix supersedes any auto record for that session */
         geoAutos = geoAutos.filter(function(d){ return !(d.code===code && d.sessIdx===sess.planIdx); });
@@ -10712,7 +10911,7 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
         if (!sessState[code]) sessState[code] = {};
         var m = sessState[code];
         for (var i = 0; i < c.plan.length; i++){
-          if (!m[i] && !isAutoSess(code, i)){ m[i] = kind; attState[code] = sessCounts(code); return true; }
+          if (!m[i] && !isAutoSess(code, i)){ m[i] = kind; touchSess(code, i); attState[code] = sessCounts(code); return true; }
         }
         return false; /* 未記録が尽きたら増えない（上限ガード） */
       }
@@ -10720,7 +10919,7 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
         var c = byCode(code); if (!c) return false;
         var m = sessState[code] || {};
         for (var j = c.plan.length - 1; j >= 0; j--){
-          if (m[j] === kind){ delete m[j]; attState[code] = sessCounts(code); return true; }
+          if (m[j] === kind){ delete m[j]; touchSess(code, j); attState[code] = sessCounts(code); return true; }
         }
         return false;
       }
@@ -16235,6 +16434,177 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
         box.hidden = false;
       }
       var admaState = { denied: false, msg: "" };
+      var adadState = { denied: false, msg: "" };
+      var adadStats = undefined;
+      var adadOpenPast = null;
+      window.__fbSetAnnounceStats = function(s){ adadStats = s; var el = document.getElementById("adad-stats"); if (el) el.innerHTML = adadStatsInner(); };
+      function adadShow(){
+        admShowView35("view-admin-ad");
+        renderAdad();
+        if (typeof window.__fbLoadAnnounce === "function"){ try { window.__fbLoadAnnounce(); } catch (e) {} }
+        if (typeof window.__fbLoadAnnounceStats === "function"){ try { window.__fbLoadAnnounceStats(); } catch (e) {} }
+      }
+      function adadSegSummary(seg){
+        if (!seg) return "全員";
+        var parts = [];
+        if (seg.fac && seg.fac.length) parts.push(seg.fac.join("・"));
+        if (seg.grade && seg.grade.length) parts.push(seg.grade.map(function(g){ return g === 5 ? "5年以上" : g + "年"; }).join("・"));
+        if (seg.campus && seg.campus.length) parts.push(seg.campus.join("・"));
+        return parts.length ? parts.join(" ／ ") : "全員";
+      }
+      function adadCvr(st){
+        if (!st || !st.views) return "—";
+        return (Math.round(st.clicks / st.views * 1000) / 10) + "%";
+      }
+      function adadDetailHTML(st){
+        function rate(v, c){ return v ? (Math.round(c / v * 1000) / 10) + "%" : "—"; }
+        function fmtDur(sec){
+          if (sec === null || typeof sec === "undefined") return "—";
+          if (sec < 60) return (Math.round(sec * 10) / 10) + "秒";
+          var m = Math.floor(sec / 60), s = Math.round(sec % 60);
+          return m + "分" + (s ? s + "秒" : "");
+        }
+        function bdRows(vm, cm, keys){
+          return keys.map(function(k){
+            var v = vm[k] || 0, c = cm[k] || 0;
+            if (!v && !c) return "";
+            return '<div class="adm-row"><span class="adm-t">' + esc(k) + '</span><span class="adm-m">表示 ' + v + '人 ・ タップ ' + c + '人 ・ CVR ' + rate(v, c) + '</span></div>';
+          }).join("");
+        }
+        st = st || { views: 0, clicks: 0, days: {}, facV: {}, facC: {}, grV: {}, grC: {}, durN: 0, durAvg: 0, durMed: 0, bounce: 0 };
+        var h = '<div class="admd-stats">' +
+          '<div class="admd-stat"><span class="admd-num">' + st.views + '</span><span class="admd-lab">表示したユーザー</span></div>' +
+          '<div class="admd-stat"><span class="admd-num">' + st.clicks + '</span><span class="admd-lab">リンクをタップしたユーザー</span></div>' +
+          '<div class="admd-stat"><span class="admd-num">' + adadCvr(st) + '</span><span class="admd-lab">CVR（タップ率）</span></div>' +
+          '<div class="admd-stat"><span class="admd-num">' + (st.durN ? fmtDur(st.durAvg) : "—") + '</span><span class="admd-lab">平均表示時間</span></div>' +
+          '<div class="admd-stat"><span class="admd-num">' + ((st.views && st.durN) ? rate(st.views, st.bounce || 0) : "—") + '</span><span class="admd-lab">離脱率（3秒以内・タップなし）</span></div></div>';
+        if (!st.views) h += '<p class="adm-note">まだ計測データがありません。計測はこの版から始まっています。</p>';
+        else if (!st.durN) h += '<p class="adm-note">表示時間と離脱率は、計測を入れた版以降の表示から貯まります。</p>';
+        else h += '<p class="adm-note">表示時間の中央値は ' + fmtDur(st.durMed) + ' です。</p>';
+        var dks = Object.keys(st.days || {}).sort().reverse().slice(0, 14);
+        if (dks.length){
+          h += '<div class="adm-sec-t">日別推移</div>' + dks.map(function(dk){
+            var dd = st.days[dk];
+            var p = dk.split("-");
+            var lab = (p.length === 3) ? (Number(p[1]) + "/" + Number(p[2])) : dk;
+            return '<div class="adm-row"><span class="adm-t">' + lab + '</span><span class="adm-m">表示 ' + dd.v + '人 ・ タップ ' + dd.c + '人 ・ CVR ' + rate(dd.v, dd.c) + '</span></div>';
+          }).join("");
+        }
+        var fk = Object.keys(st.facV || {}).concat(Object.keys(st.facC || {}).filter(function(k){ return !(k in (st.facV || {})); }));
+        fk.sort(function(a, b){ return ((st.facV[b] || 0) - (st.facV[a] || 0)); });
+        var frows = bdRows(st.facV || {}, st.facC || {}, fk);
+        if (frows) h += '<div class="adm-sec-t">学部別の内訳</div>' + frows;
+        var grows = bdRows(st.grV || {}, st.grC || {}, ["1年", "2年", "3年", "4年", "5年以上", "未設定"]);
+        if (grows) h += '<div class="adm-sec-t">学年別の内訳</div>' + grows;
+        return h;
+      }
+      function adadStatsInner(){
+        if (adadStats === undefined) return '<p class="adm-note">読み込み中…</p>';
+        if (!adadStats || !adadStats.byId) return '<p class="adm-note">集計を読み込めませんでした。通信環境を確認してください。</p>';
+        var byId = adadStats.byId;
+        var cur = annState.data;
+        var h = "";
+        if (cur && cur.kind === "camp" && cur.id){
+          h += adadDetailHTML(byId[String(cur.id)]);
+        } else {
+          h += '<p class="adm-note">配信中の広告はありません。</p>';
+        }
+        var ids = Object.keys(byId).filter(function(id){ return !cur || String(cur.id) !== id; }).sort(function(x, y){ return Number(y) - Number(x); }).slice(0, 5);
+        if (ids.length){
+          h += '<div class="adm-sec-t">過去の広告</div>' + ids.map(function(id){
+            var s2 = byId[id];
+            var d = new Date(Number(id));
+            var when = isNaN(d.getTime()) ? id : (d.getFullYear() + "/" + (d.getMonth() + 1) + "/" + d.getDate());
+            var open = (adadOpenPast === id);
+            var row = '<div class="adm-row" data-adpast="' + esc(id) + '" style="cursor:pointer"><span class="adm-t">' + when + ' 配信</span><span class="adm-m">表示 ' + s2.views + '人 ・ タップ ' + s2.clicks + '人 ・ CVR ' + adadCvr(s2) + (open ? ' ・ 閉じる' : ' ・ 詳しく見る') + '</span></div>';
+            return open ? row + adadDetailHTML(s2) : row;
+          }).join("");
+        }
+        h += '<p class="adm-note">ユーザー単位の集計です（同じ人は何回見ても1人として数えます）。日別は、その日に見た・タップした人数です。表示時間はユーザーごとの直近1回の表示で集計し、離脱率は3秒以内に閉じてリンクをタップしなかった割合です。</p>';
+        return h;
+      }
+      function renderAdad(){
+        var body = document.getElementById("adad-body");
+        if (!body) return;
+        if (!admIsAdmin()){ body.innerHTML = '<p class="adm-note">管理者権限がありません。</p>'; return; }
+        var h = "";
+        if (adadState.denied) h += '<div class="adm-hint">管理者ルール（v7）が未公開です。Firestore のルールを v7 に更新すると、広告を配信できるようになります。</div>';
+        if (adadState.msg) h += '<p class="adm-note">' + esc(adadState.msg) + '</p>';
+        h += '<div><div class="adm-sec-t">新しい広告を配信</div><div class="adm-form">' +
+          '<input class="adm-input" id="adad-title" type="text" placeholder="タイトル" maxlength="80">' +
+          '<textarea class="adm-textarea" id="adad-text" placeholder="本文" maxlength="1000"></textarea>' +
+          '<input class="adm-input" id="adad-img" type="url" placeholder="画像URL（任意）">' +
+          '<input class="adm-input" id="adad-link" type="url" placeholder="リンクURL（任意。画像タップで開きます）">' +
+'<div style="margin-top:14px"><div class="adm-sec-t">配信セグメント（任意）</div>' +
+          '<p class="adm-note">選んだ条件に当てはまるユーザーにだけ表示されます。何も選ばなければ全員に配信されます。</p>' +
+          '<div class="adm-m" style="margin:8px 0 4px">学部</div><div class="adad-chips" id="adad-seg-fac"><button type="button" class="adad-chip" data-seg="fac" data-val="文学部">文学部</button><button type="button" class="adad-chip" data-seg="fac" data-val="教育人間科学部">教育人間科学部</button><button type="button" class="adad-chip" data-seg="fac" data-val="経済学部">経済学部</button><button type="button" class="adad-chip" data-seg="fac" data-val="法学部">法学部</button><button type="button" class="adad-chip" data-seg="fac" data-val="経営学部">経営学部</button><button type="button" class="adad-chip" data-seg="fac" data-val="国際政治経済学部">国際政治経済学部</button><button type="button" class="adad-chip" data-seg="fac" data-val="総合文化政策学部">総合文化政策学部</button><button type="button" class="adad-chip" data-seg="fac" data-val="理工学部">理工学部</button><button type="button" class="adad-chip" data-seg="fac" data-val="社会情報学部">社会情報学部</button><button type="button" class="adad-chip" data-seg="fac" data-val="地球社会共生学部">地球社会共生学部</button><button type="button" class="adad-chip" data-seg="fac" data-val="コミュニティ人間科学部">コミュニティ人間科学部</button></div>' +
+          '<div class="adm-m" style="margin:8px 0 4px">学年</div><div class="adad-chips" id="adad-seg-grade"><button type="button" class="adad-chip" data-seg="grade" data-val="1">1年</button><button type="button" class="adad-chip" data-seg="grade" data-val="2">2年</button><button type="button" class="adad-chip" data-seg="grade" data-val="3">3年</button><button type="button" class="adad-chip" data-seg="grade" data-val="4">4年</button><button type="button" class="adad-chip" data-seg="grade" data-val="5">5年以上</button></div>' +
+          '<div class="adm-m" style="margin:8px 0 4px">キャンパス</div><div class="adad-chips" id="adad-seg-campus"><button type="button" class="adad-chip" data-seg="campus" data-val="青山">青山</button><button type="button" class="adad-chip" data-seg="campus" data-val="相模原">相模原</button></div></div>' +
+                    '<div class="adm-acts"><button type="button" class="adm-btn" id="adad-publish">配信する</button></div>' +
+          '<p class="adm-note">広告はアプリ起動時の全画面に表示されます（未読のユーザーに1回）。画像URLを入れると大きく表示され、リンクURLを入れると画像タップでリンク先を開きます。配信枠はお知らせと共通で1つだけです。</p></div></div>';        h += '<div><div class="adm-sec-t">現在の広告</div><div id="adad-current">';
+        var a = annState.data;
+        if (a === undefined) h += '<p class="adm-note">読み込み中…</p>';
+        else if (!a) h += '<p class="adm-note">現在、配信中の広告はありません。</p>';
+        else if (a.kind !== "camp") h += '<p class="adm-note">現在は「あなた宛」のお知らせが配信中です。広告を配信すると置き換わります。</p>';
+        else {
+          h += '<div class="adm-row"><span class="adm-t">' + esc(a.title || "広告") + '</span>' +
+            (a.body ? '<span class="adm-c">' + esc(a.body) + '</span>' : '') +
+            (a.img ? '<img class="adma-thumb" src="' + esc(a.img) + '" alt="">' : '') +
+            (a.link ? '<span class="adm-m">リンク: ' + esc(a.link) + '</span>' : '') +
+            '<span class="adm-m">' + admFmtDateTime(a.ts) + 'に配信</span>' +
+            '<span class="adm-m">対象：' + adadSegSummary(a.seg) + '</span>' +
+            '<div class="adm-acts"><button type="button" class="adm-btn del" id="adad-withdraw">取り下げる</button></div></div>';
+        }
+        h += '</div></div>';
+        h += '<div><div class="adm-sec-t">広告の効果</div><div id="adad-stats">' + adadStatsInner() + '</div></div>';
+        
+        body.innerHTML = h;
+        var dTi = document.getElementById("adad-title");
+        var dTx = document.getElementById("adad-text");
+        if (dTi && adadState.draftT) dTi.value = adadState.draftT;
+        if (dTx && adadState.draftB) dTx.value = adadState.draftB;
+        var dIm = document.getElementById("adad-img");
+        var dLk = document.getElementById("adad-link");
+        if (dIm && adadState.draftI) dIm.value = adadState.draftI;
+        if (dLk && adadState.draftL) dLk.value = adadState.draftL;
+      }
+      function adadDoPublish(){
+        var ti = document.getElementById("adad-title");
+        var tx = document.getElementById("adad-text");
+        var title = ti ? (ti.value || "").trim() : "";
+        var text = tx ? (tx.value || "").trim() : "";
+        adadState.draftT = ti ? ti.value : "";
+        adadState.draftB = tx ? tx.value : "";
+        var dIm0 = document.getElementById("adad-img");
+        var dLk0 = document.getElementById("adad-link");
+        adadState.draftI = dIm0 ? dIm0.value : "";
+        adadState.draftL = dLk0 ? dLk0.value : "";
+        if (!title && !text){ adadState.msg = "タイトルか本文を入力してください。"; renderAdad(); return; }
+        if (typeof window.__fbPublishAnnounce !== "function") return;
+        var pr;
+        var seg = { fac: [], grade: [], campus: [] };
+        document.querySelectorAll(".adad-chip.on").forEach(function(ch){
+          var k = ch.getAttribute("data-seg"), v = ch.getAttribute("data-val");
+          if (k === "grade") seg.grade.push(Number(v)); else if (k === "fac") seg.fac.push(v); else if (k === "campus") seg.campus.push(v);
+        });
+        var segArg = (seg.fac.length || seg.grade.length || seg.campus.length) ? seg : null;
+        try { pr = window.__fbPublishAnnounce({ title: title, body: text, kind: "camp", img: ((document.getElementById("adad-img") || {}).value || "").trim(), link: ((document.getElementById("adad-link") || {}).value || "").trim(), seg: segArg }); } catch (e) { return; }
+        if (pr && pr.then) pr.then(function(res){
+          if (res && res.ok){ adadState.denied = false; adadState.draftT = ""; adadState.draftB = ""; adadState.draftI = ""; adadState.draftL = ""; adadState.msg = "広告を配信しました。"; renderAdad(); }
+          else if (res && res.reason === "denied"){ adadState.denied = true; adadState.msg = ""; renderAdad(); }
+          else { adadState.msg = "配信できませんでした。通信環境を確認してください。"; renderAdad(); }
+        });
+      }
+      function adadDoWithdraw(){
+        if (typeof window.__fbWithdrawAnnounce !== "function") return;
+        var pr;
+        try { pr = window.__fbWithdrawAnnounce(); } catch (e) { return; }
+        if (pr && pr.then) pr.then(function(res){
+          if (res && res.ok){ adadState.denied = false; adadState.msg = "広告を取り下げました。"; renderAdad(); }
+          else if (res && res.reason === "denied"){ adadState.denied = true; adadState.msg = ""; renderAdad(); }
+          else { adadState.msg = "取り下げできませんでした。通信環境を確認してください。"; renderAdad(); }
+        });
+      }
       function admaShow(){
         admShowView35("view-admin-announce");
         renderAdma();
@@ -16256,6 +16626,7 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
             (a.body ? '<span class="adm-c">' + esc(a.body) + '</span>' : '') +
             (a.img ? '<img class="adma-thumb" src="' + esc(a.img) + '" alt="">' : '') +
             (a.link ? '<span class="adm-m">リンク: ' + esc(a.link) + '</span>' : '') +
+            '<span class="adm-m">' + (a.kind === "camp" ? "広告" : "あなた宛") + '</span>' +
             '<span class="adm-m">' + admFmtDateTime(a.ts) + 'に配信</span>' +
             '<div class="adm-acts"><button type="button" class="adm-btn del" id="adma-withdraw">取り下げる</button></div></div>';
         }
@@ -16263,11 +16634,10 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
         h += '<div><div class="adm-sec-t">新しいお知らせを配信</div><div class="adm-form">' +
           '<input class="adm-input" id="adma-title" type="text" placeholder="タイトル" maxlength="80">' +
           '<textarea class="adm-textarea" id="adma-text" placeholder="本文" maxlength="1000"></textarea>' +
-          '<select class="adm-input" id="adma-kind" aria-label="お知らせの種類"><option value="you">あなた宛</option><option value="camp">キャンペーン</option></select>' +
           '<input class="adm-input" id="adma-img" type="url" placeholder="画像URL（任意）">' +
           '<input class="adm-input" id="adma-link" type="url" placeholder="リンクURL（任意。画像タップで開きます）">' +
           '<div class="adm-acts"><button type="button" class="adm-btn" id="adma-publish">配信する</button></div>' +
-          '<p class="adm-note">「あなた宛」は時間割画面の上部のバナーに、「キャンペーン」はアプリ起動時の全画面に表示されます。画像URLを入れると詳細画面に画像が表示され、リンクURLを入れると画像タップでリンク先を開きます。</p></div></div>';
+          '<p class="adm-note">「あなた宛」は時間割画面の上部のバナーに表示されます。起動時の全画面広告は「広告配信」タブから配信します。画像URLを入れると詳細画面に画像が表示され、リンクURLを入れると画像タップでリンク先を開きます。</p></div></div>';
         body.innerHTML = h;
         var dTi = document.getElementById("adma-title");
         var dTx = document.getElementById("adma-text");
@@ -16622,6 +16992,7 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
         var pairs = [
           ["me-admin-dash-open", dashShow], ["admd-back", admBackToMe],
           ["me-admin-announce-open", admaShow], ["adma-back", admBackToMe],
+          ["me-admin-ad-open", adadShow], ["adad-back", admBackToMe],
           ["me-admin-logs-open", admlShow], ["adml-back", admBackToMe],
           ["me-admin-feedback-open", admfbShow], ["admfb-back", admBackToMe],
           ["me-feedback-open", fbShow], ["fb-back", admBackToMe]
@@ -16644,6 +17015,25 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
             }
             t.classList.remove("armed");
             admaDoWithdraw();
+          }
+        });
+        var adadBody = document.getElementById("adad-body");
+        if (adadBody) adadBody.addEventListener("click", function(e){
+          var t = e.target;
+          if (!t || !t.getAttribute) return;
+          var past = t.closest ? t.closest("[data-adpast]") : null;
+          if (past){ var pid = past.getAttribute("data-adpast"); adadOpenPast = (adadOpenPast === pid) ? null : pid; var stEl = document.getElementById("adad-stats"); if (stEl) stEl.innerHTML = adadStatsInner(); return; }
+          if (t.classList && t.classList.contains("adad-chip")){ t.classList.toggle("on"); return; }
+          if (t.id === "adad-publish"){ adadDoPublish(); return; }
+          if (t.id === "adad-withdraw"){
+            if (!t.classList.contains("armed")){
+              t.classList.add("armed");
+              t.textContent = "本当に取り下げる";
+              setTimeout(function(){ if (t.isConnected){ t.classList.remove("armed"); t.textContent = "取り下げる"; } }, 4000);
+              return;
+            }
+            t.classList.remove("armed");
+            adadDoWithdraw();
           }
         });
         var fbBody = document.getElementById("fb-body");
@@ -16927,7 +17317,7 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
           document.querySelectorAll("#drawer-nav-sub .drawer-item"),
           function(b){ return b.getAttribute("data-view") || b.id || ""; }); } catch (e) {}
         return { v: 1, inTT: IN_TT.slice(), placed: PLACED, pseq: PLACESEQ, placeSeq: placeSeq,
-          ov: ov, sess: sessState,
+          ov: ov, sess: sessState, attRec: collectAttRec(), attDel: attDel, attModel: 2, sessTs: sessTs,
           geo: { e: geoEnabled, per: geoPerCourse, autos: geoAutos, v: 2 },
           prof: prof, ttMaxP: TT_MAXP, ttShowSat: TT_SHOW_SAT, ttShowOd: TT_SHOW_OD,
           tasks: tasks, taskSeq: taskSeq, taskManualIds: taskManualIds, taskHistory: taskHistory,
@@ -16989,6 +17379,13 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
           }
         } catch (e) {}
         try { if (d.sess) __repObj(sessState, d.sess); } catch (e) {}
+        /* attRec 同期エンジン (master6): attModel===2 の保存だけ attRec を正として復元し、
+           rebuildAttViews() で sessState / geoAutos を再構築する。旧形式の保存（attModel なし）
+           では sessState を消さない — 提供元の「旧形式はテストデータのため破棄」は青山には
+           当てはまらない（青山の既存 sessState は本物の出欠記録）。次回 __save 時に
+           collectAttRec() が attRec へ変換する。 */
+        try { if (d.attModel === 2 && d.attRec){ attRec = d.attRec; attDel = d.attDel || {}; rebuildAttViews(); } } catch (e) {}
+        try { if (d.sessTs) __repObj(sessTs, d.sessTs); } catch (e) {}
         try {
           if (d.geo) {
             /* v2 より前の保存はモック時代のもの：自動記録は初期値 ON で
@@ -17233,6 +17630,14 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
              この端末の現物を保持する（クラウドのペイロードには含まれない） */
           var cur = null;
           try { var raw = localStorage.getItem(__fsKey()); if (raw) cur = JSON.parse(raw); } catch (e) {}
+          /* 出欠記録だけはスナップショット全体の最終書き込み勝ちにせず、レコード単位でマージする */
+          try {
+            if (typeof mergeAttRecs === "function"){
+              var mg = mergeAttRecs((cur && cur.attModel === 2) ? (cur.attRec || {}) : {}, (d.attModel === 2) ? (d.attRec || {}) : {},
+                                     (cur && cur.attModel === 2) ? (cur.attDel || {}) : {}, (d.attModel === 2) ? (d.attDel || {}) : {});
+              d.attRec = mg.rec; d.attDel = mg.del; d.attModel = 2;
+            }
+          } catch (e) {}
           if (cur) Object.keys(__syncStrip).forEach(function(k){ if (d[k] === undefined && cur[k] !== undefined) d[k] = cur[k]; });
           localStorage.setItem(__fsKey(), JSON.stringify(d));
           if (typeof inttStr === "string"){
@@ -29112,7 +29517,7 @@ var FMT = {
          ============================================================ */
       import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
       import { getAuth, initializeAuth, browserLocalPersistence, GoogleAuthProvider, OAuthProvider, signInWithPopup, signInWithCredential, signOut, onAuthStateChanged, reauthenticateWithPopup, reauthenticateWithCredential } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-      import { initializeFirestore, doc, getDoc, setDoc, deleteDoc, deleteField, serverTimestamp, collection, query, where, orderBy, startAt, endAt, limit, getDocs, getCountFromServer } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+      import { initializeFirestore, doc, getDoc, setDoc, deleteDoc, deleteField, serverTimestamp, collection, query, where, orderBy, startAt, endAt, limit, getDocs, getCountFromServer, increment } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
       const firebaseConfig = {
         apiKey: "AIzaSyCid6k1iWG5aA0LHrnYajGUl8vTrCN1xYM",
@@ -30382,6 +30787,73 @@ var FMT = {
 
         /* ダッシュボード統計：全ユーザー（プロフィール基礎情報＋共有
            有無＋登録日時）と口コミ総数を本体側へ渡す */
+        window.__fbMarkAnnounce = async (id, kind, dur) => {
+          try {
+            const acc = window.__fbAccount;
+            if (!acc || !acc.uid || !id) return;
+            const patch = {};
+            if (kind === "close") {
+              const sec = Math.max(0, Math.min(3600, Math.round(Number(dur) || 0)));
+              patch.annDur = {}; patch.annDur[String(id)] = sec;
+            } else {
+              const field = kind === "click" ? "annClicks" : "annViews";
+              const now = new Date();
+              const dk = now.getFullYear() + "-" + String(now.getMonth() + 1).padStart(2, "0") + "-" + String(now.getDate()).padStart(2, "0");
+              patch[field] = {}; patch[field][String(id)] = {}; patch[field][String(id)][dk] = true;
+            }
+            await setDoc(doc(db, "users", acc.uid), patch, { merge: true });
+          } catch (e) { /* 計測の失敗で表示を止めない */ }
+        };
+        window.__fbLoadAnnounceStats = async () => {
+          const done = (s) => {
+            if (typeof window.__fbSetAnnounceStats === "function") {
+              try { window.__fbSetAnnounceStats(s); } catch (e) { /* 本体側の失敗を伝播させない */ }
+            }
+          };
+          if (!window.__fbAccount) { done(null); return; }
+          try {
+            const snap = await getDocs(query(collection(db, "users"), limit(1000)));
+            const byId = {};
+            const blank = () => ({ views: 0, clicks: 0, days: {}, facV: {}, facC: {}, grV: {}, grC: {} });
+            snap.forEach((d) => {
+              const v = d.data() || {};
+              const fac = v.faculty || "未設定";
+              const gr = (typeof v.grade === "number" && v.grade > 0) ? (v.grade >= 5 ? "5年以上" : v.grade + "年") : "未設定";
+              const add = (map, kind) => {
+                Object.keys(map || {}).forEach((id) => {
+                  const val = map[id];
+                  if (!val) return;
+                  const e = byId[id] = byId[id] || blank();
+                  if (kind === "v") { e.views++; e.facV[fac] = (e.facV[fac] || 0) + 1; e.grV[gr] = (e.grV[gr] || 0) + 1; }
+                  else { e.clicks++; e.facC[fac] = (e.facC[fac] || 0) + 1; e.grC[gr] = (e.grC[gr] || 0) + 1; }
+                  if (typeof val === "object") Object.keys(val).forEach((dk) => {
+                    if (val[dk]) { const dd = e.days[dk] = e.days[dk] || { v: 0, c: 0 }; if (kind === "v") dd.v++; else dd.c++; }
+                  });
+                });
+              };
+              add(v.annViews, "v");
+              add(v.annClicks, "c");
+              const durMap = v.annDur || {};
+              Object.keys(durMap).forEach((id) => {
+                const sec = Number(durMap[id]);
+                if (!isFinite(sec)) return;
+                const e = byId[id] = byId[id] || blank();
+                e.durs = e.durs || []; e.durs.push(sec);
+                if (sec <= 3 && !(v.annClicks && v.annClicks[id])) e.bounce = (e.bounce || 0) + 1;
+              });
+            });
+            Object.keys(byId).forEach((id) => {
+              const e = byId[id];
+              const ds = (e.durs || []).slice().sort((a, b) => a - b);
+              e.durN = ds.length;
+              e.durAvg = ds.length ? Math.round(ds.reduce((s, x) => s + x, 0) / ds.length * 10) / 10 : 0;
+              e.durMed = ds.length ? ds[Math.floor(ds.length / 2)] : 0;
+              e.bounce = e.bounce || 0;
+              delete e.durs;
+            });
+            done({ byId });
+          } catch (e) { done(null); }
+        };
         window.__fbLoadAdminStats = async () => {
           const done = (stats) => {
             if (typeof window.__fbSetAdminStats === "function") {
@@ -30436,6 +30908,102 @@ var FMT = {
             done(null);
           }
         };
+        /* ---------- ポータル集計の書き出し（PORTAL-SUMMARY-WRITE） ----------
+           大学横断ポータル（MIKATA Portal）用に、集計値だけを stats/summary へ
+           書き出す。個人情報は含めない。管理者（role: "admin"）がログイン中の
+           ときだけ、10分に1回まで。失敗しても本体の動作は止めない。 */
+        window.__fbWritePortalSummary = async () => {
+          try {
+            const acc = window.__fbAccount;
+            if (!acc || acc.role !== "admin") return false;
+            const TK = "mikata-portal-summary-v1";
+            let last = 0;
+            try { last = Number(localStorage.getItem(TK) || 0); } catch (e) { /* 控えが読めなくても続ける */ }
+            if (Date.now() - last < 10 * 60 * 1000) return false;
+            const toMs = (v) => { if (!v) return 0; if (typeof v.toMillis === "function") return v.toMillis(); if (typeof v.seconds === "number") return v.seconds * 1000; if (typeof v === "number") return v; return 0; };
+            const now = new Date();
+            const dayStartMs = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+            const todayMs = dayStartMs(now);
+            const daysArr = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+            const monthStartMs = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
+            let users = 0, monthNew = 0, dau = 0, wau = 0, mau = 0;
+            const usnap = await getDocs(query(collection(db, "users"), limit(1000)));
+            const uids = [];
+            const annViewsBy = {}, annClicksBy = {};
+            usnap.forEach((d) => {
+              users++; uids.push(d.id);
+              const v = d.data() || {};
+              const ca = toMs(v.createdAt);
+              if (ca) {
+                const diff = Math.floor((todayMs - dayStartMs(new Date(ca))) / 86400000);
+                if (diff >= 0 && diff < 14) daysArr[13 - diff]++;
+                if (ca >= monthStartMs) monthNew++;
+              }
+              if (v.annViews) Object.keys(v.annViews).forEach((id) => { if (v.annViews[id]) annViewsBy[id] = (annViewsBy[id] || 0) + 1; });
+              if (v.annClicks) Object.keys(v.annClicks).forEach((id) => { if (v.annClicks[id]) annClicksBy[id] = (annClicksBy[id] || 0) + 1; });
+            });
+            for (const uid of uids) {
+              try {
+                const asnap = await getDocs(collection(db, "users", uid, "activity"));
+                let hD = false, hW = false, hM = false;
+                asnap.forEach((ad) => {
+                  const p = String(ad.id).split("-");
+                  if (p.length !== 3) return;
+                  const dd = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2])).getTime();
+                  const diff = Math.floor((todayMs - dd) / 86400000);
+                  if (diff === 0) hD = true;
+                  if (diff >= 0 && diff < 7) hW = true;
+                  if (diff >= 0 && diff < 30) hM = true;
+                });
+                if (hD) dau++; if (hW) wau++; if (hM) mau++;
+              } catch (e) { /* 取れないユーザーは数えない */ }
+            }
+            let reviews = 0;
+            try { const cs = await getCountFromServer(collection(db, "reviews")); reviews = cs.data().count; }
+            catch (e) { try { const rs = await getDocs(query(collection(db, "reviews"), limit(2000))); reviews = rs.size; } catch (e2) { /* 取れなければ0 */ } }
+            let fbUnread = 0;
+            try { const fsnap = await getDocs(query(collection(db, "feedback"), limit(1000))); fsnap.forEach((d) => { const v = d.data() || {}; if (!v.done) fbUnread++; }); } catch (e) { /* 取れなければ0 */ }
+            let adTitle = "", adViews = 0, adClicks = 0;
+            try {
+              const ann = await getDoc(doc(db, "announce", "current"));
+              if (ann.exists()) {
+                const v = ann.data() || {};
+                if (v.title || v.body) {
+                  adTitle = v.title || "";
+                  const aid = v.id || String(v.ts || "");
+                  if (aid) { adViews = annViewsBy[aid] || 0; adClicks = annClicksBy[aid] || 0; }
+                }
+              }
+            } catch (e) { /* 広告が取れなければ空で出す */ }
+            let installs = null;
+            try { const csnap = await getDoc(doc(db, "stats", "counters")); if (csnap.exists()) { const cv = csnap.data() || {}; if (typeof cv.installs === "number") installs = cv.installs; } } catch (e) { /* カウンタ未開始なら null */ }
+            await setDoc(doc(db, "stats", "summary"), {
+              users: users, installs: installs, monthNew: monthNew,
+              dau: dau, wau: wau, mau: mau,
+              reviews: reviews, fbUnread: fbUnread,
+              adTitle: adTitle, adViews: adViews, adClicks: adClicks,
+              days: daysArr, updatedAt: serverTimestamp()
+            });
+            try { localStorage.setItem(TK, String(Date.now())); } catch (e) { /* 控えの保存失敗は無視 */ }
+            return true;
+          } catch (e) { return false; }
+        };
+        /* 初回アクセス端末の計測（PORTAL-INSTALL-COUNT）：この端末で初めて
+           開いたときに stats/counters の installs を1増やす。localStorage の
+           控えで端末ごとに1回だけ。ルール未対応の環境では失敗し、次回に再試行。 */
+        (function () {
+          try {
+            const IK = "mikata-install-counted-v1";
+            if (localStorage.getItem(IK)) return;
+            setDoc(doc(db, "stats", "counters"), { installs: increment(1) }, { merge: true }).then(() => {
+              try { localStorage.setItem(IK, "1"); } catch (e) { /* 控えの保存失敗は無視 */ }
+            }).catch(() => { /* ルール未対応などでは次回に再試行 */ });
+          } catch (e) { /* 計測の失敗で本体を止めない */ }
+        })();
+        /* 管理者が開いている間、ポータル集計を定期的に書き出す */
+        setTimeout(() => { try { window.__fbWritePortalSummary(); } catch (e) { /* 無音 */ } }, 9000);
+        setInterval(() => { try { window.__fbWritePortalSummary(); } catch (e) { /* 無音 */ } }, 60000);
+
 
         /* 管理者権限の付与・解除：users/{uid} の role だけを書き換える
            （付与 = role:"admin"、解除 = フィールド削除）。ルール v7 で
@@ -30474,7 +31042,7 @@ var FMT = {
             const snap = await getDoc(doc(db, "announce", "current"));
             if (snap.exists()) {
               const v = snap.data() || {};
-              if (v.title || v.body) data = { id: v.id || String(v.ts || ""), title: v.title || "", body: v.body || "", kind: v.kind || "you", img: v.img || "", link: v.link || "", ts: v.ts || 0 };
+              if (v.title || v.body) data = { id: v.id || String(v.ts || ""), title: v.title || "", body: v.body || "", kind: v.kind || "you", img: v.img || "", link: v.link || "", seg: v.seg || null, ts: v.ts || 0 };
             }
           } catch (e) { /* お知らせの読み込み失敗は無音 */ }
           if (typeof window.__fbSetAnnounce === "function") {
@@ -30489,13 +31057,13 @@ var FMT = {
           try {
             const ts = Date.now();
             await setDoc(doc(db, "announce", "current"), {
-              id: String(ts), title: a.title || "", body: a.body || "", kind: a.kind || "you", img: a.img || "", link: a.link || "", ts: ts, byUid: acct.uid
+              id: String(ts), title: a.title || "", body: a.body || "", kind: a.kind || "you", img: a.img || "", link: a.link || "", seg: a.seg || null, ts: ts, byUid: acct.uid
             });
             /* 第37弾：履歴にも1件残す（お知らせ欄で読み返すため）。
                同じ announce コレクション内の別ドキュメントで、ルールは
                announce/{docId} がそのまま適用される（追加変更なし） */
             await setDoc(doc(collection(db, "announce")), {
-              id: String(ts), title: a.title || "", body: a.body || "", kind: a.kind || "you", img: a.img || "", link: a.link || "", ts: ts, byUid: acct.uid
+              id: String(ts), title: a.title || "", body: a.body || "", kind: a.kind || "you", img: a.img || "", link: a.link || "", seg: a.seg || null, ts: ts, byUid: acct.uid
             });
             await loadAnnounceNow();
             await loadAnnounceListNow();
@@ -30530,7 +31098,7 @@ var FMT = {
               snap.forEach((d) => {
                 if (d.id === "current") return;
                 const v = d.data() || {};
-                if (v.title || v.body) list.push({ id: v.id || String(v.ts || ""), title: v.title || "", body: v.body || "", kind: v.kind || "you", img: v.img || "", link: v.link || "", ts: v.ts || 0 });
+                if (v.title || v.body) list.push({ id: v.id || String(v.ts || ""), title: v.title || "", body: v.body || "", kind: v.kind || "you", img: v.img || "", link: v.link || "", seg: v.seg || null, ts: v.ts || 0 });
               });
               list.sort((a, b) => b.ts - a.ts);
             } catch (e) { /* お知らせ履歴の読み込み失敗は無音 */ }
@@ -31181,8 +31749,34 @@ window.__catChip = function(c){
     document.querySelectorAll(".view").forEach(function(v){ v.classList.toggle("on", v.id === id); });
     var v = document.getElementById(id); if (v) v.scrollTop = 0;
   }
+  var curDetail = null;
+  var curDetailAt = 0;
+  function flushAnnClose(){
+    if (curDetail && curDetail.kind === "camp" && curDetail.id && curDetailAt && typeof window.__fbMarkAnnounce === "function"){
+      try { window.__fbMarkAnnounce(curDetail.id, "close", (Date.now() - curDetailAt) / 1000); } catch(e){}
+    }
+    curDetailAt = 0;
+  }
+  var _showOnlyAnn = showOnly;
+  showOnly = function(id){ if (id !== "view-announce-detail") flushAnnClose(); _showOnlyAnn(id); };
+  function segMatch(a){
+    var s = a && a.seg;
+    if (!s) return true;
+    var P = window.__profile || {};
+    if (Array.isArray(s.fac) && s.fac.length && s.fac.indexOf(P.faculty || "") < 0) return false;
+    if (Array.isArray(s.grade) && s.grade.length){
+      var y = P.year || 0;
+      var ok = false;
+      for (var i = 0; i < s.grade.length; i++){ var g = s.grade[i]; if (g === 5 ? y >= 5 : y === g) ok = true; }
+      if (!ok) return false;
+    }
+    if (Array.isArray(s.campus) && s.campus.length && s.campus.indexOf(P.campus || "") < 0) return false;
+    return true;
+  }
   function openDetail(a, from){
     if (!a) return;
+    if (a.seg && !segMatch(a)) return;
+    flushAnnClose();
     fromView = from || "view-tt";
     var k = document.getElementById("annd-kind"); if (k) k.textContent = a.kind === "camp" ? "キャンペーン" : "お知らせ";
     var t = document.getElementById("annd-title"); if (t) t.textContent = a.title || "お知らせ";
@@ -31200,6 +31794,9 @@ window.__catChip = function(c){
     if (lw) lw.innerHTML = (a.link && !a.img) ? '<a class="annd-linkbtn" href="' + aesc(a.link) + '" target="_blank" rel="noopener">詳しく見る</a>' : "";
     showOnly("view-announce-detail");
     markSeen(a.ts || 0);
+    curDetail = a;
+    if (a.kind === "camp" && a.id && typeof window.__fbMarkAnnounce === "function"){ try { window.__fbMarkAnnounce(a.id, "view"); } catch(e){} }
+    curDetailAt = (a.kind === "camp") ? Date.now() : 0;
   }
   window.__annOpenDetail = openDetail;
   function newest(){
@@ -31221,6 +31818,7 @@ window.__catChip = function(c){
     if ((a.ts || 0) <= seenTs()) return;
     if (dismissedId() === a.id) return;
     if (a.kind !== "camp") return;
+    if (!segMatch(a)) return;
     if (!conditionsOk()){ if ((tries || 0) < 8) setTimeout(function(){ maybeAuto((tries || 0) + 1); }, 800); return; }
     shownFor = a.id;
     openDetail(a, "view-tt");
@@ -31228,7 +31826,7 @@ window.__catChip = function(c){
   function wrap(name, store){
     var orig = window[name];
     if (typeof orig !== "function" || orig.__annRich) return;
-    var f = function(x){ store(x); try { orig(x); } catch(e){} setTimeout(function(){ maybeAuto(0); }, 350); };
+    var f = function(x){ store(x); var arg = x; if (name === "__fbSetAnnounceList" && Array.isArray(x)) arg = x.filter(function(it){ return segMatch(it); }); try { orig(arg); } catch(e){} setTimeout(function(){ maybeAuto(0); }, 350); };
     f.__annRich = 1;
     window[name] = f;
   }
@@ -31246,6 +31844,13 @@ window.__catChip = function(c){
       if (Array.isArray(list)) for (var i = 0; i < list.length; i++){ if (String(list[i].id) === String(id)){ item = list[i]; break; } }
       if (item){ e.stopPropagation(); e.preventDefault(); openDetail(item, "view-announce"); }
     }, true);
+    var vd = document.getElementById("view-announce-detail");
+    if (vd) vd.addEventListener("click", function(e){
+      var lk = e.target && e.target.closest ? e.target.closest("#annd-imgwrap a, #annd-linkwrap a") : null;
+      if (!lk) return;
+      if (curDetail && curDetail.kind === "camp" && curDetail.id && typeof window.__fbMarkAnnounce === "function"){ try { window.__fbMarkAnnounce(curDetail.id, "click"); } catch(e){} }
+    });
+    window.addEventListener("pagehide", function(){ flushAnnClose(); });
     var bn = document.getElementById("announce-banner");
     if (bn) bn.addEventListener("click", function(e){
       if (e.target && e.target.closest && e.target.closest("[data-ann-close]")) return;
@@ -31263,6 +31868,42 @@ window.__catChip = function(c){
 #view-tt .tt{ grid-template-rows:21px 1fr 1fr 17px 1fr 1fr 1fr 1fr minmax(36px,.36fr) !important; gap:2px !important; }
 #view-tt .next-strip{ padding-top:5px !important; padding-bottom:5px !important; margin-bottom:4px !important; }
 #view-tt{ padding-top:0px !important; }
+</style>
+<style id="ttfill-fix">
+/* ttfill-fix (2026-12-07): 時間割グリッドとタブバーの間のデッドスペースを消す。
+   Cause: the grid's height came from a JS snapshot (#fitgrid-js sets an
+   inline height = screen bottom minus grid top at boot / on resize /
+   on #view-tt mutations). Any geometry change that fires none of those
+   leaves a stale short height, so the grid ends well above the tab bar
+   while the screen below it stays empty (user report 2026-12-07 01:35).
+   Fix: size the grid by layout, not by snapshot. The top chrome
+   (appbar / banner / next-strip / dash), the grid AND the credits bar
+   live in .tt-fill, a flex column one screen + one credits-bar tall;
+   the grid is flex:1, so it always stretches to the screen's bottom
+   edge (8px above the tab bar) on every reflow, with no JS timing
+   involved. The credits bar stays after the grid, i.e. just below the
+   fold exactly as before (scroll to see it) — keeping it inside the
+   wrapper is what guarantees it can never overlap the grid: on short
+   screens the grid's min-height floor makes it overflow the wrapper,
+   and the credits bar follows the grid (not the wrapper), so the
+   オンデマ row is never covered by the credits card.
+   .tt-fill height is calc(100% + 110px): 100% is #view-tt's content
+   height (screen minus 2px top + 20px bottom .screen padding); +110px
+   is the 20px bottom padding plus the credits bar (66px + 12px + 12px
+   margins), so the wrapper's bottom edge lands one credits-bar below
+   the screen's bottom edge and the grid's bottom edge lands on it.
+   #fitgrid-js is left in place as a fallback for engines where % heights
+   do not resolve: a stale inline height is harmless now, because
+   flex-grow/shrink correct it (harness-verified 2026-12-07: stale 300px
+   and 900px inline heights both render at the exact fill height).
+   Rows/cells/times/オンデマ行 untouched; the tab bar is untouched.
+   Wide-screen max-height caps (780/820px) and the short-screen
+   min-heights still apply, as before. */
+#view-tt .tt-fill{ display:flex; flex-direction:column; height:calc(100% + 110px); }
+#view-tt .tt-fill .appbar, #view-tt .tt-fill #announce-banner,
+#view-tt .tt-fill .next-strip, #view-tt .tt-fill .tt-dash,
+#view-tt .tt-fill .credits-bar{ flex:0 0 auto; }
+#view-tt .tt-fill .tt{ flex:1 1 auto; height:auto; }
 </style>
 </body>
 </html>
