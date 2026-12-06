@@ -142,6 +142,8 @@ jobs:
             echo "ASC API key secrets not set — skipping TestFlight upload."
             exit 0
           fi
+          ASC_KEY_ID=$(printf '%s' "$ASC_KEY_ID" | tr -d '[:space:]')
+          ASC_ISSUER_ID=$(printf '%s' "$ASC_ISSUER_ID" | tr -d '[:space:]')
           mkdir -p ~/.appstoreconnect/private_keys
           KEY_PATH=~/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID}.p8
           echo "ASC key material: $(printf '%s' "$ASC_API_KEY_BASE64" | wc -c) bytes, starts with: $(printf '%s' "$ASC_API_KEY_BASE64" | head -c 12)"
