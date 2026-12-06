@@ -10,7 +10,7 @@
 //   placeholder at deploy time via its deploy_prototype.py; the Aoyama build
 //   has no equivalent deploy script yet, so bump VERSION manually whenever
 //   index.html changes and the old cache must be dropped.
-const VERSION = "v12";
+const VERSION = "v15";
 const CACHE_NAME = "aoyama-" + VERSION;
 
 const PRECACHE_URLS = [
