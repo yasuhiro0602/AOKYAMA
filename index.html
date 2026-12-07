@@ -7389,7 +7389,7 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
         { name:"ピーチ", light:{ bg:"#F5DDCE", ink:"#84461F" }, std:{ bg:"#EAB899", ink:"#3E1F0C" }, deep:{ bg:"#984613", ink:"#FFFFFF" } },
         { name:"イエロー", light:{ bg:"#F5EBC4", ink:"#6B5B19" }, std:{ bg:"#EADA99", ink:"#3E340C" }, deep:{ bg:"#886F0F", ink:"#FFFFFF" } },
         { name:"ライム", light:{ bg:"#E5EDCB", ink:"#516317" }, std:{ bg:"#D7EA99", ink:"#323E0C" }, deep:{ bg:"#5D760D", ink:"#FFFFFF" } },
-        { name:"セージ", light:{ bg:"#D8E8D7", ink:"#22671E" }, std:{ bg:"#AADDA6", ink:"#123B0F" }, deep:{ bg:"#24831E", ink:"#FFFFFF" } },
+        { name:"セージ", light:{ bg:"#D8E8D7", ink:"#22671E" }, std:{ bg:"#AADDA6", ink:"#123B0F" }, deep:{ bg:"#194530", ink:"#FFFFFF" } },
         { name:"ミント", light:{ bg:"#D2EAE3", ink:"#17634D" }, std:{ bg:"#A1E3D0", ink:"#0C3E2F" }, deep:{ bg:"#158262", ink:"#FFFFFF" } },
         { name:"アクア", light:{ bg:"#D3E9EF", ink:"#1B6174" }, std:{ bg:"#9AD8E9", ink:"#0C333E" }, deep:{ bg:"#137C98", ink:"#FFFFFF" } },
         { name:"スカイ", light:{ bg:"#D5E4F6", ink:"#245999" }, std:{ bg:"#99BEEA", ink:"#0C233E" }, deep:{ bg:"#134F98", ink:"#FFFFFF" } },
@@ -7427,19 +7427,23 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
          blocks all agree. syncColor keeps c.color (the syllabus/add-list
          dot) on the same resolved colour. The student can still recolour
          any course afterwards via the hue x density picker.
-         2026-11-28 (user request 「前にもどして」): COURSE_HUES restored
-         verbatim to the 2026-11-26 colour-blind-checked 8-hue palette
-         (the 10-hue pastel palette is gone), the default hue is
-         オレンジ (index 6) and the initial density below is 濃い, so
-         default courses render deep enji #194530 with white text again.
+         2026-12-07 (user request 「基本ミドリだけど変えたかったら
+         自分で変えられる」): the 2026-12-05 per-course hash
+         assignment is removed. The default hue is セージ (index 4)
+         and the initial density below is 濃い, and セージ x 濃い is
+         the Aoyama theme green #194530 itself, so default courses
+         render solid #194530 with white text — the same scheme as
+         Sophia (one fixed default hue x deep). The hue x density
+         picker still recolours any course manually, and manual
+         choices persist as overrides over this default.
          hueIdxOf wraps out-of-range saved indices (8/9 from the 10-hue
          era) into range, so old saves cannot break the lookup. */
       function hueForCode(code){
         var h = 0, s = String(code || "");
         for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
-        return h % COURSE_HUES.length; /* 科目コードのハッシュで12色を割当 (2026-12-05 全校統一パステル) */
+        return 4; /* default color: 青学グリーン (セージ) single (2026-12-07, user request) */
       }
-      COURSES.forEach(function(c){ c.hueIdx = hueForCode(c.code); c.density = "light"; syncColor(c); });
+      COURSES.forEach(function(c){ c.hueIdx = hueForCode(c.code); c.density = "deep"; syncColor(c); });
       /* WCAG contrast, computed live so the colour panel can show the real
          ratios of the combination the student is looking at. */
       function relLum(hex){
@@ -11949,7 +11953,7 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
           visDays.forEach(function(di){
             var t = byCell[di + "|" + p.n];
             if (t){
-              var shim = { code:t.code, title:t.name || "", hueIdx:hueForCode(t.code), density:"light" };
+              var shim = { code:t.code, title:t.name || "", hueIdx:hueForCode(t.code), density:"deep" };
               var o = (di === TODAY7) ? ovToday[t.code] : null;
               var isCancel = !!(o && o.type === "cancel");
               var roomTxt = (o && o.type === "room") ? (o.room || "") : (t.room || "");
