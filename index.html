@@ -6691,7 +6691,7 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
       
     </div>
 
-    <script>window.__ONDEMAND = {};</script>
+    <script>window.__ONDEMAND = {"1611020-0224":"autumn","1611020-0227":"spring","1611020-0228":"autumn","1611020-0229":"autumn","1611020-0230":"spring","1611020-0231":"autumn","1611020-0232":"autumn","1611020-0233":"spring","1611020-0234":"autumn","1611020-0393":"spring","1611020-0394":"autumn","1611020-0477":"spring","1611020-0478":"spring","1611020-0480":"autumn","1611020-0481":"spring","1611020-0482":"spring","1611020-0483":"spring","1611020-0484":"autumn","1611020-0485":"autumn","1611020-0486":"spring","1611020-0487":"autumn","1611020-0488":"spring","1611020-0489":"autumn","1611020-0490":"spring","1611020-0491":"autumn","1611020-0492":"autumn","1611020-0493":"spring","1611020-0538":"spring","1611020-0583":"autumn","1611020-0584":"autumn","1611020-0588":"autumn","1611020-0590":"spring","1611020-0591":"autumn","1611020-0592":"spring","1611020-0593":"spring","1611020-0594":"autumn","1611020-0830":"spring","1611020-0833":"autumn","1611020-0836":"spring","1611020-0839":"autumn","1611020-0842":"spring","1611020-0843":"autumn","1611020-0844":"spring","1611020-0846":"spring","1611020-1058":"autumn","1611020-1059":"autumn","1611020-1062":"spring","1611020-1065":"autumn","1611020-1066":"spring","1611020-1067":"autumn","1611020-1068":"spring","1611020-1069":"autumn","1611020-1070":"spring","1611020-1071":"spring","1611020-1072":"autumn","1611020-1073":"autumn","1611020-1074":"autumn","1611020-1106":"spring","1611020-1107":"autumn","1611020-1108":"autumn","1611020-1109":"spring","1611020-1138":"autumn","1611020-1149":"spring","1611020-1173":"autumn","1611150-0095":"spring","1611180-0049":"spring","1611200-0523":"spring","1611200-0524":"autumn","1611200-0525":"spring","1611300-0127":"spring","1611300-0295":"autumn","1611300-0330":"spring","1611300-0461":"spring","1611300-0578":"spring","1611300-0593":"spring","1611400-0052":"spring","1611400-0053":"autumn","1611400-0100":"spring","1611400-0101":"autumn","1611400-0102":"autumn","1611400-0103":"spring","1611400-0104":"spring","1611400-0105":"autumn","1611400-0106":"autumn","1611400-0107":"spring","1611400-0108":"spring","1611400-0109":"autumn","1611400-0110":"autumn","1611400-0253":"spring","1611400-0254":"autumn","1611400-0255":"spring","1611400-0256":"autumn","1611400-0396":"spring","1611400-0397":"autumn","1611400-0521":"spring","1611400-0522":"autumn","1611400-0524":"autumn","1611400-0529":"autumn","1611610-0127":"autumn","1611610-0128":"autumn","1611610-0129":"spring","1611610-0130":"spring","1611610-0205":"spring","1611610-0206":"autumn","1611610-0207":"autumn","1611610-0246":"spring","1611610-0264":"autumn","1611610-0265":"autumn","1611610-0277":"spring","1611610-0278":"autumn","1611610-0279":"spring","1611610-0281":"autumn","1611610-0393":"spring","1611610-0394":"autumn","1611610-0395":"spring","1611610-0550":"spring","1611610-0551":"spring","1611610-0552":"autumn","1611610-0554":"autumn","1611610-0629":"spring","1611610-0630":"autumn","1611610-0651":"spring","1611610-0652":"autumn","1611610-0663":"autumn","1611610-0664":"spring","1611610-0665":"spring","1611610-0666":"spring","1611610-0672":"spring","1611610-0706":"autumn","1611710-0086":"spring","1611710-0194":"autumn","1611710-0246":"autumn","1611910-0351":"autumn","1611910-0352":"autumn","1611920-0055":"spring","1611920-0056":"autumn","1611Z09-0019":"autumn","1611Z09-0069":"spring","1611Z09-0070":"spring","4611020-0022":"spring","4611020-0025":"autumn","4611020-0026":"spring","4611020-0027":"autumn","4611020-0028":"autumn","4611020-0029":"autumn","4611020-0146":"autumn","4611020-0149":"spring","4611020-0151":"spring","4611020-0152":"spring","4611020-0154":"spring","4611020-0155":"autumn","4611020-0156":"spring","4611020-0157":"spring","4611020-0158":"spring","4611020-0159":"autumn","4611020-0160":"autumn","4611020-0225":"spring","4611020-0355":"autumn","4611020-0358":"spring","4611020-0359":"spring","4611020-0360":"spring","4611020-0361":"autumn","4611020-0362":"autumn","4611020-0372":"spring","4611020-0373":"autumn","4611020-0382":"spring","4611020-0383":"autumn","4611020-0392":"spring","4611020-0395":"autumn","4611020-0398":"spring","4611020-0399":"autumn","4611020-0423":"autumn","4611020-0428":"autumn","4611020-0429":"spring","4611020-0431":"spring","4611020-0432":"autumn","4611020-0433":"spring","4611020-0434":"autumn","4611020-0436":"autumn","4611020-0514":"autumn","4611810-0076":"spring","4611810-0077":"spring","4611A10-0027":"spring","4611A10-0074":"spring","4611A10-0113":"spring","4611A10-0135":"autumn","4611A10-0136":"spring"};</script>
     <script src="courses-light.js"></script>
     <script>
       /* ---------- 管理者バッジ（第32弾） ----------
@@ -6754,8 +6754,9 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
       /* ===== オンデマンド科目（第5弾） =====
          講義内容検索上の曜限は通常コマとして light データに入っているが、実施は
          曜日・時限なしのオンデマンド授業。window.__ONDEMAND（科目コード→学期、
-         rich データの「授業実施方法：オンデマンド授業」から抽出した98科目）が
-         正本。該当レコードの複製（period=7・odVirtual、曜日なし分は
+         rich データの科目名の［オンライン］標記（対面科目は詳細に「授業
+         形態：対面授業」を持ち、オンライン科目は標記のみ）から抽出した
+         187科目）が正本。該当レコードの複製（period=7・odVirtual、曜日なし分は
          月曜列に寄せる）を COURSES 末尾に足し、
          既存のオンデマンド行（courseAt(di,7) / slotText / __ttOccupied の
          period===7 分岐）にそのまま乗せる。元のレコードとカタログデータ
@@ -7195,6 +7196,7 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
         if (pn === null) return;
         var c = courseAt(TODAY_IDX, pn);
         if (!c || c.period === 7) return;
+        if (typeof isOnDemandRec === "function" && isOnDemandRec(c)) return; /* (bl) オンデマンド授業は位置情報で自動記録しない */
         if (geoPerCourse[c.code] === false) return;
         var ch = effChange(c.code, todayStr());
         if (ch && ch.type === "cancel") return;
@@ -8891,7 +8893,7 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
           __showDetailLoading();
           __ensureDetail(code, function(){
             __hideDetailLoading();
-            if (__detailReady(code)) openCourseFull(code, day, period);
+            openCourseFull(code, day, period); /* (bn) richファイルが無い環境でも詳細を開く */
           });
           return;
         }
@@ -9031,7 +9033,7 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
           ? '<button type="button" class="kf" id="room-map-btn" aria-label="教室 '+esc(mapEffRoom)+'。タップでキャンパスマップを表示"><div class="k">教室</div><div class="v">'+esc(mapEffRoom)+'</div><div class="s">タップでマップ <span class="room-go" aria-hidden="true">›</span></div></button>'
           : '<div class="kf"><div class="k">教室</div><div class="v">'+esc(mapEffRoom)+'</div><div class="s">&nbsp;</div></div>';
         var slotEntries = COURSES.filter(function(x){ return x.code === c.code && x.term === c.term && !x.odVirtual; }).sort(function(a, b){ return (a.day - b.day) || (a.period - b.period); });
-        var slotVText = slotEntries.map(function(x){ return x.period === 7 ? DAYS[x.day] + 'オンデマンド' : DAYS[x.day] + x.period + '限'; }).join('・');
+        var slotVText = slotEntries.map(function(x){ return x.period === 7 ? DAYS[x.day] + 'オンデマンド' : (x.day < 0 || x.period < 1) ? '曜日時限未定' : DAYS[x.day] + x.period + '限'; }).join('・');
         var slotTimes = [];
         slotEntries.forEach(function(x){ if (x.period !== 7){ var pp = PERIODS[x.period - 1]; if (pp){ var tv = pp.s + '–' + pp.e; if (slotTimes.indexOf(tv) < 0) slotTimes.push(tv); } } });
         var slotSText = slotTimes.length ? slotTimes.join('・') : '&nbsp;';
@@ -16251,6 +16253,82 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
         renderDash();
         if (typeof window.__fbLoadAdminStats === "function"){ try { window.__fbLoadAdminStats(); } catch (e) {} }
       }
+      var dashDetailOpen = false;
+      function dashDayKey(ts){ var d = new Date(ts); function p2(n){ return (n < 10 ? "0" : "") + n; } return d.getFullYear() + "-" + p2(d.getMonth() + 1) + "-" + p2(d.getDate()); }
+      function dashUsageHTML(s, users){
+        var act = s.activity;
+        var h = '<div><div class="adm-sec-t">利用状況</div>';
+        if (!act){ return h + '<p class="adm-note">利用状況の集計はまだ表示できません。表示には Firestore ルールで管理者が activity を読めることが必要です。</p></div>'; }
+        var now = Date.now(), DAY = 86400000;
+        function activeInRange(u, from, to){
+          var days = act[u.uid] || [];
+          for (var i = 0; i < days.length; i++){ var t = new Date(String(days[i]) + "T00:00:00").getTime(); if (t >= from && t < to) return true; }
+          return false;
+        }
+        var today0 = new Date(); today0.setHours(0, 0, 0, 0); today0 = today0.getTime();
+        var wk = new Date(); wk.setHours(0, 0, 0, 0); wk.setDate(wk.getDate() - ((wk.getDay() + 6) % 7)); var wk0 = wk.getTime();
+        var dau = 0, wau = 0, mau = 0, newW = 0;
+        users.forEach(function(u){
+          if (activeInRange(u, today0, today0 + DAY)) dau++;
+          if (activeInRange(u, now - 7 * DAY, now + DAY)) wau++;
+          if (activeInRange(u, now - 30 * DAY, now + DAY)) mau++;
+          if ((u.createdAt || 0) >= wk0) newW++;
+        });
+        h += '<div class="admd-stats">' +
+          '<div class="admd-stat"><span class="admd-num">' + dau + '</span><span class="admd-lab">今日の利用者</span></div>' +
+          '<div class="admd-stat"><span class="admd-num">' + wau + '</span><span class="admd-lab">今週の利用者（7日）</span></div>' +
+          '<div class="admd-stat"><span class="admd-num">' + mau + '</span><span class="admd-lab">30日の利用者</span></div>' +
+          '<div class="admd-stat"><span class="admd-num">' + newW + '</span><span class="admd-lab">今週の新規登録</span></div></div>';
+        h += '<div class="adm-acts"><button type="button" class="adm-btn" id="dash-detail-btn">' + (dashDetailOpen ? "詳細を閉じる" : "詳細を見る") + '</button></div>';
+        if (dashDetailOpen){
+          h += '<div class="adm-sec-t" style="margin-top:12px">日別推移（14日）</div>';
+          for (var d = 13; d >= 0; d--){
+            var d0 = today0 - d * DAY, key = dashDayKey(d0), ac = 0, nw = 0;
+            users.forEach(function(u){
+              var days = act[u.uid] || [];
+              if (days.indexOf(key) >= 0) ac++;
+              if ((u.createdAt || 0) >= d0 && (u.createdAt || 0) < d0 + DAY) nw++;
+            });
+            h += '<div class="admd-line"><span>' + key.slice(5).replace("-", "/") + '</span><b>利用 ' + ac + "人 ・ 新規 " + nw + '人</b></div>';
+          }
+          h += '<div class="adm-sec-t" style="margin-top:12px">週別（4週）</div>';
+          for (var w = 3; w >= 0; w--){
+            var w0 = wk0 - w * 7 * DAY, ac2 = 0, nw2 = 0;
+            users.forEach(function(u){
+              if (activeInRange(u, w0, w0 + 7 * DAY)) ac2++;
+              if ((u.createdAt || 0) >= w0 && (u.createdAt || 0) < w0 + 7 * DAY) nw2++;
+            });
+            h += '<div class="admd-line"><span>' + dashDayKey(w0).slice(5).replace("-", "/") + 'の週</span><b>利用 ' + ac2 + "人 ・ 新規 " + nw2 + '人</b></div>';
+          }
+          var b7 = 0, b30 = 0, bOld = 0, bNone = 0, dormant = [];
+          users.forEach(function(u){
+            var days = (act[u.uid] || []).slice().sort();
+            if (!days.length){ bNone++; return; }
+            var last = new Date(days[days.length - 1] + "T00:00:00").getTime();
+            var ago = Math.floor((today0 - last) / DAY);
+            if (ago <= 7) b7++; else if (ago <= 30) b30++;
+            else { bOld++; dormant.push({ u: u, last: days[days.length - 1], ago: ago }); }
+          });
+          dormant.sort(function(a, b){ return a.ago - b.ago; });
+          h += '<div class="adm-sec-t" style="margin-top:12px">最終利用</div>' +
+            '<div class="admd-line"><span>7日以内</span><b>' + b7 + '人</b></div>' +
+            '<div class="admd-line"><span>8〜30日前</span><b>' + b30 + '人</b></div>' +
+            '<div class="admd-line"><span>31日以上前</span><b>' + bOld + '人</b></div>' +
+            '<div class="admd-line"><span>記録なし</span><b>' + bNone + '人</b></div>';
+          if (dormant.length){
+            h += '<div class="adm-sec-t" style="margin-top:12px">30日以上開いていないユーザー</div><div class="adm-list">' +
+              dormant.slice(0, 20).map(function(x){
+                var u = x.u;
+                var name = u.displayName || (u.username ? "@" + u.username : "（名前未設定）");
+                return '<div class="adm-row"><span class="adm-t">' + esc(name) + adminBadgeHtml(u) + '</span><span class="adm-m">最終利用 ' + x.last + "（" + x.ago + '日前）</span></div>';
+              }).join("") + '</div>';
+          }
+        }
+        return h + '</div>';
+      }
+      document.addEventListener("click", function(ev){
+        if (ev.target && ev.target.id === "dash-detail-btn"){ dashDetailOpen = !dashDetailOpen; renderDash(); }
+      });
       function renderDash(){
         var body = document.getElementById("admd-body");
         if (!body) return;
@@ -16268,6 +16346,7 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
           '<div class="admd-stat"><span class="admd-num">' + (typeof s.reviewCount === "number" ? s.reviewCount : "—") + '</span><span class="admd-lab">口コミ総数</span></div>' +
           '<div class="admd-stat"><span class="admd-num">' + rate + '%</span><span class="admd-lab">時間割の共有率（' + withCal + " / " + total + '）</span></div>' +
           '<div class="admd-stat"><span class="admd-num">' + admins + '</span><span class="admd-lab">管理者</span></div></div>';
+        h += dashUsageHTML(s, users);
         h += '<div><div class="adm-sec-t">登録ユーザーの推移（累計）</div>' + dashGrowthHTML(users) + '</div>';
         var facCount = {};
         users.forEach(function(u){ var k = u.faculty || "未設定"; facCount[k] = (facCount[k] || 0) + 1; });
@@ -31358,8 +31437,11 @@ var FMT = {
             applyLoggedIn(user, data);
             /* 計測（2026-12-05）：今日のアクティブを記録する（失敗は無音） */
             recordDailyActivity(user);
-            /* 所属（grade / faculty）が未保存なら、初回設定シートを強制表示する */
-            if (!(data && data.grade && data.faculty)) openOnboarding();
+            /* 所属（grade / faculty）が未保存なら、初回設定シートを強制表示する。
+               あわせて、ドキュメントが作られたばかりの初回ログインでは、端末側
+               プロフィールの移行で所属が埋まっていても必ずシートを出す
+               （Apple 初回ログインでシートが出なかった問題への対処 (bi)）。 */
+            if ((data && data.__wasNew) || !(data && data.grade && data.faculty)) openOnboarding();
           } catch (e) {
             console.warn("プロフィールの読み込みに失敗しました", e);
             applyLoggedIn(user, null);
