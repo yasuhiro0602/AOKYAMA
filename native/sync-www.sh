@@ -1,23 +1,20 @@
 #!/usr/bin/env bash
-# Refresh native/www/ from the master5 web build in the repo root.
-# Mirrors the asset set of the AOKYAMA repo root (master5), EXCEPT:
+# Refresh native/www/ from the web build in the repo root.
+# Mirrors the asset set of the AOKYAMA repo root, EXCEPT:
 #   - sw.js is intentionally NOT copied (service workers are not used
 #     inside Capacitor).
 #   - manifest.webmanifest is intentionally NOT copied (PWA manifest is
 #     ignored by the native shells).
-#   - courses-light.js is intentionally NOT copied: it is not in the repo
-#     and not in the team's Worker deployment assets either (it 404s on the
-#     live web app too). The 8,172 syllabus entries are inline in
-#     index.html ("id": "NNNNNNN-..." pattern, verified in master5), so the
-#     timetable works without it; window.__LIGHT just stays empty, exactly
-#     like the live web app. If the team later ships courses-light.js,
-#     drop it in the repo root and uncomment the copy line below.
-#   - courses-rich-*.json are loaded on demand by the web app (fetch) and
-#     are likewise not bundled; same 404 behaviour as the live web app.
+#   - Course data files ARE copied: the team's current builds split the
+#     syllabus into courses-light.js (defines window.__LIGHT, required by
+#     the course picker) and courses-rich-*.js / *.json (detail data,
+#     loaded on demand). Without them the native timetable shows no
+#     courses. (Fixed 2026-12-07: the master5-era assumption that the
+#     syllabus was inline in index.html no longer holds.)
 #   - splash art is NOT copied from ../ : the web splash is an inline
 #     base64 image in index.html. The native launch image lives in
-#     assets/splash.jpg (master5's #app-splash, green Goucher chapel) and
-#     is regenerated into the platform projects by @capacitor/assets.
+#     assets/splash.jpg and is regenerated into the platform projects
+#     by @capacitor/assets.
 set -euo pipefail
 
 APP_DIR="$(cd "$(dirname "$0")/.." && pwd)"   # AOKYAMA repo root
@@ -37,7 +34,12 @@ for f in icon-192.png icon-512.png icon-180.png; do
   fi
 done
 
-# cp "$APP_DIR/courses-light.js" "$WWW_DIR/courses-light.js"  # see header
+cp "$APP_DIR/courses-light.js" "$WWW_DIR/courses-light.js"
+for f in "$APP_DIR"/courses-rich-*.js "$APP_DIR"/courses-rich-*.json; do
+  if [ -f "$f" ]; then
+    cp "$f" "$WWW_DIR/"
+  fi
+done
 
 echo "www/ refreshed:"
 ls -la "$WWW_DIR" "$WWW_DIR/icons"
