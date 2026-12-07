@@ -1,22 +1,13 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<!-- PLACEHOLDER — DO NOT BUILD WITH THIS FILE.
-     Replace it with the real GoogleService-Info.plist from the Firebase console:
-     aoyama-no-mikata project -> Project settings -> Your apps -> iOS app
-     (register the iOS app with bundle ID com.aoyama.mikata first if it is
-     not listed yet) -> download. The real file fills API_KEY, CLIENT_ID,
-     REVERSED_CLIENT_ID and GOOGLE_APP_ID. Also copy REVERSED_CLIENT_ID into
-     Info.plist CFBundleURLSchemes (currently
-     com.googleusercontent.apps.REPLACE-ME-AOYAMA-REVERSED-CLIENT-ID).
-     GCM_SENDER_ID / PROJECT_ID / STORAGE_BUCKET below are the real Aoyama values. -->
 <plist version="1.0">
 <dict>
 	<key>CLIENT_ID</key>
-	<string>REPLACE-ME-AOYAMA-CLIENT-ID</string>
+	<string>183055691432-rnm87unh5eid0797cpj4088ss03qdl34.apps.googleusercontent.com</string>
 	<key>REVERSED_CLIENT_ID</key>
-	<string>REPLACE-ME-AOYAMA-REVERSED-CLIENT-ID</string>
+	<string>com.googleusercontent.apps.183055691432-rnm87unh5eid0797cpj4088ss03qdl34</string>
 	<key>API_KEY</key>
-	<string>REPLACE-ME-AOYAMA-IOS-API-KEY</string>
+	<string>AIzaSyCUd1Dl5uZZ18yTGIhQg1ODemoRfHOLTRg</string>
 	<key>GCM_SENDER_ID</key>
 	<string>183055691432</string>
 	<key>PLIST_VERSION</key>
@@ -38,6 +29,6 @@
 	<key>IS_SIGNIN_ENABLED</key>
 	<true></true>
 	<key>GOOGLE_APP_ID</key>
-	<string>REPLACE-ME-AOYAMA-GOOGLE-APP-ID</string>
+	<string>1:183055691432:ios:b0b44a238a7cdcf31fdc9d</string>
 </dict>
 </plist>
