@@ -70,6 +70,8 @@
 	<string>授業の出席記録をサポートするため、キャンパス内にいるかの判定に位置情報を使います。</string>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
 	<string>アプリを閉じている間も、キャンパスに着いたタイミングで出席記録をサポートするために位置情報を使います。位置情報がサーバーに送られたり、保存されたりすることはありません。</string>
+	<key>NSCameraUsageDescription</key>
+	<string>友だち追加で相手のQRコードを読み取るためにカメラを使用します。</string>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>location</string>
