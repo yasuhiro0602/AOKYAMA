@@ -8,6 +8,8 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         guard let windowScene = scene as? UIWindowScene else { return }
 
         window = UIWindow(windowScene: windowScene)
+        // LaunchScreen と同じ #194530 で窓を塗り、Web 初回描画までの黒／白画面をなくす（master29）
+        window?.backgroundColor = UIColor(red: 0.09803921568627451, green: 0.27058823529411763, blue: 0.18823529411764706, alpha: 1)
         window?.rootViewController = CAPBridgeViewController()
         window?.makeKeyAndVisible()
 

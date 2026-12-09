@@ -14,12 +14,20 @@ const config: CapacitorConfig = {
   appId: 'com.aoyama.mikata',
   appName: '青学生のミカタ',
   webDir: 'www',
+  // 起動時に WKWebView の素の背景（黒／白）が見えないよう、
+  // LaunchScreen・アプリ内スプラッシュと同じテーマ色で塗る（master29）。
+  backgroundColor: '#194530',
   plugins: {
     // Native sign-in (same pattern as Sophia 2026-12-04): the plugin only
     // fetches the provider credential natively; the app finishes sign-in
     // with the Firebase JS SDK (signInWithCredential) so web and native
     // share one auth state. master5 already contains the native login stack
     // (initializeAuth + browserLocalPersistence + native Google/Apple path).
+    // iCal 取込（master30）: ネイティブ HTTP を有効化し、CORS を回避して
+    // Moodle 等のカレンダーエクスポート URL を取得できるようにする。
+    CapacitorHttp: {
+      enabled: true,
+    },
     FirebaseAuthentication: {
       skipNativeAuth: true,
       providers: ['google.com', 'apple.com'],
