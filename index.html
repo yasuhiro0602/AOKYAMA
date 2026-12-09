@@ -6968,9 +6968,12 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
          建物ごとの円との和集合で判定する。各円の半径は、矩形の中心から
          角までの距離＋GPS誤差マージン60m（5m単位で切り上げ）。
          中心円（青山350m・相模原500m）も残すので、従来「圏内」だった
-         場所が「圏外」になることはない。相模原キャンパスには建物
-         ハイライト矩形の基準データが無いため対象外（従来どおり中心
-         500m円のみ）。 */
+         場所が「圏外」になることはない。
+         相模原キャンパス分（t1〜t19、2026-12-09 追加）: 公式の
+         構内配置図に載る全19棟について、OpenStreetMap の建物
+         フットプリントから中心（外接矩形の中心）と半径（中心から
+         最も遠い頂点までの距離＋GPS誤差マージン60m、5m単位で
+         切り上げ）を算出した（青山分と同じ算出規則）。 */
       var GEO_BLDGS = [
         { bldg: "25", lat: 35.66150, lon: 139.70735, r: 130 },
         { bldg: "26", lat: 35.66032, lon: 139.70723, r: 125 },
@@ -6987,7 +6990,27 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
         { bldg: "37", lat: 35.66330, lon: 139.70870, r: 165 },
         { bldg: "38", lat: 35.66377, lon: 139.70719, r: 180 },
         { bldg: "2", lat: 35.66105, lon: 139.70903, r: 105 },
-        { bldg: "3", lat: 35.66222, lon: 139.71162, r: 120 }
+        { bldg: "3", lat: 35.66222, lon: 139.71162, r: 120 },
+        /* ---- 相模原キャンパス（公式19棟、OSM フットプリント由来） ---- */
+        { bldg: "t1", lat: 35.56724, lon: 139.40269, r: 105 },
+        { bldg: "t2", lat: 35.56635, lon: 139.40295, r: 125 },
+        { bldg: "t3", lat: 35.56643, lon: 139.40181, r: 90 },
+        { bldg: "t4", lat: 35.56624, lon: 139.40101, r: 125 },
+        { bldg: "t5", lat: 35.56696, lon: 139.40058, r: 120 },
+        { bldg: "t6", lat: 35.56743, lon: 139.40138, r: 130 },
+        { bldg: "t7", lat: 35.56789, lon: 139.40201, r: 120 },
+        { bldg: "t8", lat: 35.56848, lon: 139.40265, r: 115 },
+        { bldg: "t9", lat: 35.56737, lon: 139.40473, r: 105 },
+        { bldg: "t10", lat: 35.56722, lon: 139.40393, r: 105 },
+        { bldg: "t11", lat: 35.56704, lon: 139.40419, r: 100 },
+        { bldg: "t12", lat: 35.56680, lon: 139.40435, r: 105 },
+        { bldg: "t13", lat: 35.56641, lon: 139.40440, r: 85 },
+        { bldg: "t14", lat: 35.56610, lon: 139.40375, r: 100 },
+        { bldg: "t15", lat: 35.56549, lon: 139.40298, r: 110 },
+        { bldg: "t16", lat: 35.56624, lon: 139.40459, r: 90 },
+        { bldg: "t17", lat: 35.56886, lon: 139.40263, r: 90 },
+        { bldg: "t18", lat: 35.56669, lon: 139.39983, r: 100 },
+        { bldg: "t19", lat: 35.56749, lon: 139.40323, r: 95 }
       ];
       function geoOnCampusAt(lat, lon){
         if (geoDistanceM(lat, lon, GEO_CAMPUS.lat, GEO_CAMPUS.lon) <= GEO_CAMPUS.radiusM) return true;
@@ -7252,18 +7275,22 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
          （maybeAutoRecordAttendance）は全方式で完全に同一。座標は
          判定にだけ使い、保存も送信もしない（B案のまま）。 ---------- */
       var CAMPUS_FENCES = [
-        /* 判定エリア（GEO_CAMPUS 円 ∪ GEO_BLDGS の全16円）を覆う3つの円。
-           フェンスは「アプリを起こすため」のものなので判定エリアより
-           広くてよく、入った後の判定はワンショット実測で精密に行う。
-           各半径は、カバー対象の全円について dist(中心, 建物中心) +
-           建物半径 を満たす最小値＋目覚ましマージン40m で決めた（10m単位
-           で切り上げ）。相模原にはフェンス無し（建物データ無しのため
-           対象外。判定自体は geoOnCampusAt の GEO_CAMPUS2 円で継続）。
-           導出と全棟カバーの検証: scratch-geofence/fence_calc.py
+        /* 判定エリア（GEO_CAMPUS 円 ∪ GEO_CAMPUS2 円 ∪ GEO_BLDGS の
+           全35円）を覆う4つの円。フェンスは「アプリを起こすため」の
+           ものなので判定エリアより広くてよく、入った後の判定は
+           ワンショット実測で精密に行う。各半径は、カバー対象の全円に
+           ついて dist(中心, 建物中心) + 建物半径 を満たす最小値＋
+           目覚ましマージン40m で決めた（10m単位で切り上げ）。
+           青山分（3円）の導出と全棟カバーの検証:
+           scratch-geofence/fence_calc.py。相模原分（1円、
+           2026-12-09 追加）は GEO_CAMPUS2 の中心に置き、中心500m円
+           ＋建物円 t1〜t19 の全てを1円で内包する（半径＝500＋40＝
+           540m）。導出と検証: scratch-sagfence/fence_calc_sag.py
            （GEO_BLDGS を変えたら再検証すること）。 */
         { id: "campus-center", lat: 35.6611,  lon: 139.7106, radiusM: 390 },
         { id: "campus-north",  lat: 35.66330, lon: 139.70870, radiusM: 480 },
-        { id: "campus-south",  lat: 35.65964, lon: 139.70850, radiusM: 410 }
+        { id: "campus-south",  lat: 35.65964, lon: 139.70850, radiusM: 410 },
+        { id: "sagamihara",   lat: 35.5664,  lon: 139.4030, radiusM: 540 }
       ];
       var nativeGeoWatcherId = null;   /* Android watcher の id（従来どおり） */
       var nativeGeoStarting = false;
@@ -9037,7 +9064,7 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
         }
         openCourseFull(code, day, period);
       }
-      var NO_CLASS_DATES = {}; /* (bs) 休講日カレンダーは大学別データ未投入のため空（冬季休業は isClassDay 側で処理） */
+      var NO_CLASS_DATES = { "2026-05-04": 1, "2026-05-05": 1, "2026-05-06": 1, "2026-09-22": 1, "2026-09-23": 1, "2026-10-30": 1, "2026-10-31": 1, "2026-11-02": 1, "2026-11-03": 1, "2026-11-23": 1, "2026-12-23": 1, "2027-01-07": 1, "2027-01-11": 1, "2027-01-15": 1, "2027-01-16": 1 }; /* (bs) 青山学院大学2026年度学事暦（学部）に基づく休講日（2026-12-09投入）。冬季休業は isClassDay 側（12/24–1/6）で処理するため、その範囲外の 12/23・1/7 のみここで補う。補講日（7/23・1/21）は含めない */
       function planMetaFor(c){
         var M = window.__PLANMETA; if (!M || !c) return null;
         return M[c.code + "|" + c.term + "|" + c.teacher] || null;
