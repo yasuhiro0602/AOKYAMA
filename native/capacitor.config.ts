@@ -23,11 +23,13 @@ const config: CapacitorConfig = {
     // with the Firebase JS SDK (signInWithCredential) so web and native
     // share one auth state. master5 already contains the native login stack
     // (initializeAuth + browserLocalPersistence + native Google/Apple path).
-    // iCal 取込（master30）: ネイティブ HTTP を有効化し、CORS を回避して
-    // Moodle 等のカレンダーエクスポート URL を取得できるようにする。
-    CapacitorHttp: {
-      enabled: true,
-    },
+    // CapacitorHttp は有効化しない (master31: enabled:true を撤去 = ログイン修正)。
+    // enabled:true は native-bridge の fetch / XMLHttpRequest 全体差し替え
+    // (グローバルパッチ) を ON にし、Firebase JS SDK の signInWithCredential
+    // (identitytoolkit への POST) を壊す (駒澤 build 11 / 青山 build 24 で実証)。
+    // iCal 取得はプラグイン API (Capacitor.Plugins.CapacitorHttp.get) を直接
+    // 呼ぶためパッチは不要で、CAPHttpPlugin は enabled 設定に関係なく
+    // メソッドを登録する (@capacitor/ios 8.6.3 ソースで確認済み)。
     FirebaseAuthentication: {
       skipNativeAuth: true,
       providers: ['google.com', 'apple.com'],
