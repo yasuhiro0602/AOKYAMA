@@ -11,6 +11,9 @@
 #     loaded on demand). Without them the native timetable shows no
 #     courses. (Fixed 2026-12-07: the master5-era assumption that the
 #     syllabus was inline in index.html no longer holds.)
+#   - plan-meta.js IS copied (master27): the detail plan-meta loader
+#     fetches it relative to the app root; without it the native app
+#     silently falls back to text-extracted part headings.
 #   - splash art is NOT copied from ../ : the web splash is an inline
 #     base64 image in index.html. The native launch image lives in
 #     assets/splash.jpg and is regenerated into the platform projects
@@ -40,6 +43,12 @@ for f in "$APP_DIR"/courses-rich-*.js "$APP_DIR"/courses-rich-*.json; do
     cp "$f" "$WWW_DIR/"
   fi
 done
+
+if [ -f "$APP_DIR/plan-meta.js" ]; then
+  cp "$APP_DIR/plan-meta.js" "$WWW_DIR/plan-meta.js"
+else
+  echo "WARN: plan-meta.js not found in repo root — native app will use the no-meta fallback"
+fi
 
 echo "www/ refreshed:"
 ls -la "$WWW_DIR" "$WWW_DIR/icons"
