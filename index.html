@@ -34,7 +34,6 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&family=Noto+Serif+JP:wght@600;700&family=M+PLUS+Rounded+1c:wght@500;700&display=swap" rel="stylesheet" />
-    <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.2/Sortable.min.js"></script>
     <script>(function(){try{var m=localStorage.getItem("aoyama-mikata-appearance");if(m==="dark"||m==="light"){document.documentElement.setAttribute("data-appearance",m);}window.__appearanceMode=(m==="dark"||m==="light")?m:(m===null?"light":"system");if(m===null){document.documentElement.setAttribute("data-appearance","light");}/*AOYAMA-MOCK-APPEARANCE-LIGHT-DEFAULT*/}catch(e){window.__appearanceMode="system";}})();</script>
     <style id="app-splash-style">
       /* 起動スプラッシュ：アプリを開いたら最初にガウチャー記念礼拝堂イラストを
@@ -4952,18 +4951,19 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
               .ical-status.err{ color:#c22f47; }
               .ical-open{ display:block; text-align:center; text-decoration:none; margin:0 0 10px; box-sizing:border-box; }
               .ical-note{ font-size:11.5px; line-height:1.7; color:var(--app-sub); margin:10px 0 0; }
+              .ical-help-toggle{ display:flex; align-items:center; gap:4px; width:100%; margin:12px 0 0; padding:9px 0 0; background:none; border:0; border-top:1px solid var(--app-line); color:var(--app-sub); font:inherit; font-size:12px; font-weight:700; cursor:pointer; }
+              .ical-help-toggle .chev{ display:inline-block; transition:transform .18s; }
+              .ical-help-toggle[aria-expanded="true"] .chev{ transform:rotate(90deg); }
+              .ical-card.linked .ical-desc, .ical-card.linked .ical-open, .ical-card.linked .ical-row{ display:none; }
+              .ical-card.linked .ical-meta{ margin-top:0; }
+              .ical-card.linked .ical-actions{ margin-top:8px; }
+              .ical-card.linked .ical-actions .ical-btn{ padding:8px 12px; font-size:12.5px; }
               .tk2-ical-badge{ display:inline-block; font-size:10px; font-weight:800; color:#fff; background:var(--task); border-radius:6px; padding:2px 6px; margin-left:6px; vertical-align:2px; }
             </style>
             <div class="ical-card" id="ical-card">
               <h3 class="ical-ttl">Moodle連携（課題の自動取込）</h3>
-              <p class="ical-desc">青学MoodleのカレンダーURLを貼ると、課題の締切が自動でこの一覧に入ります。右上の「＋」からの手入力も今まで通り使えます。</p>
-              <ol class="ical-steps">
-                <li>ブラウザで青学Moodleを開く</li>
-                <li>カレンダーを開いて「エクスポート」へ進む</li>
-                <li>「すべてのイベント」を選ぶ</li>
-                <li>「カレンダーURLを取得」で表示されたURLをコピーして、下に貼る</li>
-              </ol>
-              <a class="ical-btn sub ical-open" id="ical-open-moodle" href="https://lms.aim.aoyama.ac.jp/calendar/export.php" target="_blank" rel="noopener">青学Moodleのカレンダー書き出しページを開く</a>
+              <p class="ical-desc">青学MoodleのカレンダーURLを貼ると、課題の締切が自動でこの一覧に入ります。</p>
+              <a class="ical-btn sub ical-open" id="ical-open-moodle" href="https://lms.aim.aoyama.ac.jp/calendar/export.php" target="_blank" rel="noopener">MoodleでURLを取得する</a>
               <div class="ical-row">
                 <input id="ical-url" type="url" inputmode="url" autocomplete="off" placeholder="https://lms.aim.aoyama.ac.jp/calendar/export_execute.php?…" aria-label="MoodleのカレンダーURL" />
                 <button type="button" class="ical-btn" id="ical-save">取り込む</button>
@@ -4974,7 +4974,29 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
                 <button type="button" class="ical-btn sub" id="ical-refresh">今すぐ更新</button>
                 <button type="button" class="ical-btn sub" id="ical-remove">連携を解除</button>
               </div>
-              <p class="ical-note">URLはこの端末の中だけに保存され、サーバーには送られません。ID・パスワードは扱いません。Moodle側に残っている課題は更新時に再表示されるので、終わった課題はチェックで完了にしてください。連携した課題を編集すると、手入力の課題として独立します。</p>
+              <button type="button" class="ical-help-toggle" id="ical-help-toggle" aria-expanded="false">やり方・注意を見る<span class="chev" aria-hidden="true">›</span></button>
+              <div class="ical-help" id="ical-help" hidden>
+                <ol class="ical-steps">
+                  <li>ブラウザで青学Moodleを開く</li>
+                  <li>カレンダーを開いて「エクスポート」へ進む</li>
+                  <li>「すべてのイベント」を選ぶ</li>
+                  <li>「カレンダーURLを取得」で表示されたURLをコピーして、上に貼る</li>
+                </ol>
+                <p class="ical-note">URLはこの端末の中だけに保存され、サーバーには送られません。ID・パスワードは扱いません。Moodle側に残っている課題は更新時に再表示されるので、終わった課題はチェックで完了にしてください。連携した課題を編集すると、手入力の課題として独立します。右上の「＋」からの手入力も今まで通り使えます。</p>
+              </div>
+            </div>
+            <style id="remind-all-style">
+              .remind-all-card{ background:var(--app-card); border:1px solid var(--app-line); border-radius:18px; padding:12px 14px; margin:0 0 14px; }
+              .remind-all-row{ display:flex; align-items:center; justify-content:space-between; gap:10px; }
+              .remind-all-lb{ font-size:13.5px; font-weight:800; color:var(--app-ink); }
+              .remind-all-note{ font-size:11.5px; line-height:1.7; color:var(--app-sub); margin:8px 0 0; }
+            </style>
+            <div class="remind-all-card" id="remind-all-card">
+              <div class="remind-all-row">
+                <span class="remind-all-lb">締切リマインド（すべての課題）</span>
+                <span class="sw"><button type="button" class="switch" id="remind-all-toggle" role="switch" aria-checked="false" aria-label="締切リマインド（すべての課題）"></button></span>
+              </div>
+              <p class="remind-all-note" id="remind-all-note">ONにすると、未完了のすべての課題（手入力・Moodle連携）に、締切の前日と当日に2回、この端末の中だけで通知を予約します。サーバーへの送信はありません。通知はアプリ版でのみ届きます。</p>
             </div>
             <div id="task-list"></div>
             <button type="button" class="task-done-toggle" id="task-history-open">課題の履歴</button>
@@ -6598,18 +6620,27 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
        ダッシュをその場で復元してスプラッシュを解除する。本物のデータ
        読み込みと renderTT は従来どおり後から走り、差分があればそのまま
        置き換わる（保存は tt-snapshot-save が renderTT のたびに行う）。
-       キーはアカウント別（aoyama-mikata-ttsnap-v1::uid）。未ログイン時は
-       ゲスト用キー（aoyama-mikata-ttsnap-v1）のみ。
+       キーはアカウント別（aoyama-mikata-ttsnap-v1::uid）のみ（master32で
+       上智 #369 のプライバシー修正に整合：ゲスト用キーは描かず、未ログイン
+       時は旧仕様の残骸があれば消去だけして何も描かない）。
        認証前のゲスト描画でスナップショットが消されるのを防ぐため、
        実データの描画（同じ科目コード集合）が来るまで保護する。 */
     (function(){
       try {
         var uid = null, sawAuth = false;
-        for (var i = 0; i < localStorage.length; i++){
-          var k = localStorage.key(i);
-          if (k && k.indexOf("firebase:authUser:") === 0){
-            sawAuth = true;
-            try { var u = JSON.parse(localStorage.getItem(k) || "{}"); if (u && u.uid) { uid = u.uid; break; } } catch (e) {}
+        /* master36（上智 #373 実機監査）：認証ハンドラが前回セッションで控えた
+           自前の uid マーカーを最優先で読む。SDK の永続化形式
+           （firebase:authUser:*）が将来変わってもスナップショットを
+           引けるようにするための保険。マーカーが無い場合（この版の
+           初回起動など）だけ従来の走査へ落とす。 */
+        try { uid = localStorage.getItem("mikata-auth-uid-v1") || null; } catch (e) { uid = null; }
+        if (!uid) {
+          for (var i = 0; i < localStorage.length; i++){
+            var k = localStorage.key(i);
+            if (k && k.indexOf("firebase:authUser:") === 0){
+              sawAuth = true;
+              try { var u = JSON.parse(localStorage.getItem(k) || "{}"); if (u && u.uid) { uid = u.uid; break; } } catch (e) {}
+            }
           }
         }
         /* master31: 旧版の単一キーにしか無い設定を、永続セッションの
@@ -6628,16 +6659,40 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
             if (localStorage.getItem(ik)) localStorage.removeItem("aoyama-mikata-ical-v1");
           } catch (e) {}
         }
-        var key = null;
-        if (uid) key = "aoyama-mikata-ttsnap-v1::" + uid;
-        else if (!sawAuth) key = "aoyama-mikata-ttsnap-v1";
-        if (!key) return;
+        /* master32（上智 #369 整合）：ゲスト用キーは描かない。永続セッション
+           の uid が無い（未ログイン）場合は、旧仕様の残骸があれば消去だけ
+           して何も描かない（前の利用者の時間割を次の利用者に見せない）。
+           uid がある場合は上の移行でゲスト用キーは必ず消去済み。 */
+        if (!uid){
+          try { localStorage.removeItem("aoyama-mikata-ttsnap-v1"); } catch (e) {}
+          return;
+        }
+        var key = "aoyama-mikata-ttsnap-v1::" + uid;
         var raw = localStorage.getItem(key);
         if (!raw) return;
         var s = JSON.parse(raw);
         if (!s || !s.g) return;
+        /* master36（上智 #373 実機監査）：週の一致チェック。スナップショットには
+           保存した週の日付と、その週の休講/教室変更バッジが含まれる。
+           違う週に開くと実描画と食い違い、起動直後に表示が変わる。
+           週が違う・週情報が無い（旧形式の）スナップショットは描かず、
+           消去する（このセッションの実描画から作り直される）。 */
+        var wkNow = weekKeyNow();
+        if (!s.wk || s.wk !== wkNow) {
+          try { localStorage.removeItem(key); } catch (e) {}
+          return;
+        }
         var g = document.getElementById("tt-grid");
         if (!g) return;
+        /* master36：本編 renderTT の dateStrForWeekday と同じ週キー
+           （月曜始まりの YYYY-MM-DD）。保存側（tt-snapshot-save）の
+           weekKeyNow と同一の計算。 */
+        function weekKeyNow(){
+          var t = new Date();
+          var mon = new Date(t.getFullYear(), t.getMonth(), t.getDate() - ((t.getDay() + 6) % 7));
+          function p2(n){ return (n < 10 ? "0" : "") + n; }
+          return mon.getFullYear() + "-" + p2(mon.getMonth() + 1) + "-" + p2(mon.getDate());
+        }
         function applySnap(){
           g.innerHTML = s.g;
           var pill = document.querySelector("#view-tt .sem-pill");
@@ -6654,6 +6709,10 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
         window.__ttSnapAt = Date.now();
         window.__ttSnapUid = uid || "";
         window.__ttSnapCodes = s.codes || [];
+        /* master33-splashfix: master29/30 形式のスナップショットは codes を
+           持たない。その場合に [] のままだと実グリッドのコード集合と永遠に
+           一致しないため、復元済みグリッド自身から科目コードを導出する。 */
+        if (!window.__ttSnapCodes.length) window.__ttSnapCodes = codesNow();
         window.__ttSnapHTML = s.g;
         var done = false;
         function codesNow(){
@@ -6674,14 +6733,37 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
         }
         window.__ttSnapProtect = true;
         window.__ttSnapLift = lift;
+        /* master33-splashfix: 保護の役割は「認証前の空描画でスナップショットが
+           一瞬消えるのを防ぐ」ことだけにする。科目セルを含む実描画（途中の
+           部分描画でも）が来たらそれが正であり、即座に保護を解除して二度と
+           復元しない。従来はコード集合が違う描画のたびにスナップショットを
+           再適用していたため、(a) 旧形式スナップショット（codes 無し）では
+           復元→変更→復元の無限マイクロタスクループでメインスレッドが塞がれ、
+           スプラッシュの4秒フェイルセーフ含め全タイマーが飢餓してアプリが
+           スプラッシュ画面で固まった（build 25 実機）、(b) 状態変更後の正規の
+           描画を古いスナップショットが上書きし続け、(c) 起動中の部分描画と
+           復元が競合して表示が何度も入れ替わった。復元は「科目セルの無い
+           描画」に対して最大3回までに限定する。 */
+        var snapRestores = 0;
         var mo = new MutationObserver(function(){
           if (done || window.__ttSnapApplying) return;
-          if (sameCodes(codesNow(), window.__ttSnapCodes)) { lift(); return; }
+          var now = codesNow();
+          if (sameCodes(now, window.__ttSnapCodes)) { lift(); return; }
+          /* master36（上智 #373 実機監査）：認証が解決済みなら、その描画は
+             確定した実データとして扱い、スナップショットで上書きしない。
+             master33 の「科目セルのある実描画は即 lift」と併せ、認証済みの
+             空描画（アカウントの時間割が本当に空）でも古いスナップショットを
+             復元しない。 */
+          if (window.__ttSnapUid && window.__fsUid === window.__ttSnapUid) { lift(); return; }
+          if (typeof window.__fbAccount !== "undefined") { lift(); return; }
+          if (now.length > 0) { lift(); return; }
+          if (++snapRestores > 3) { lift(); return; }
           window.__ttSnapApplying = true;
           applySnap();
           window.__ttSnapApplying = false;
         });
         mo.observe(g, { childList: true });
+        if (!window.__ttSnapCodes.length) lift();
         var iv = setInterval(function(){
           if (done) return;
           if (window.__ttSnapUid && window.__fsUid === window.__ttSnapUid) { lift(); return; }
@@ -6784,6 +6866,13 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
 
     <script>window.__ONDEMAND = {"1611020-0224":"autumn","1611020-0227":"spring","1611020-0228":"autumn","1611020-0229":"autumn","1611020-0230":"spring","1611020-0231":"autumn","1611020-0232":"autumn","1611020-0233":"spring","1611020-0234":"autumn","1611020-0393":"spring","1611020-0394":"autumn","1611020-0477":"spring","1611020-0478":"spring","1611020-0480":"autumn","1611020-0481":"spring","1611020-0482":"spring","1611020-0483":"spring","1611020-0484":"autumn","1611020-0485":"autumn","1611020-0486":"spring","1611020-0487":"autumn","1611020-0488":"spring","1611020-0489":"autumn","1611020-0490":"spring","1611020-0491":"autumn","1611020-0492":"autumn","1611020-0493":"spring","1611020-0538":"spring","1611020-0583":"autumn","1611020-0584":"autumn","1611020-0588":"autumn","1611020-0590":"spring","1611020-0591":"autumn","1611020-0592":"spring","1611020-0593":"spring","1611020-0594":"autumn","1611020-0830":"spring","1611020-0833":"autumn","1611020-0836":"spring","1611020-0839":"autumn","1611020-0842":"spring","1611020-0843":"autumn","1611020-0844":"spring","1611020-0846":"spring","1611020-1058":"autumn","1611020-1059":"autumn","1611020-1062":"spring","1611020-1065":"autumn","1611020-1066":"spring","1611020-1067":"autumn","1611020-1068":"spring","1611020-1069":"autumn","1611020-1070":"spring","1611020-1071":"spring","1611020-1072":"autumn","1611020-1073":"autumn","1611020-1074":"autumn","1611020-1106":"spring","1611020-1107":"autumn","1611020-1108":"autumn","1611020-1109":"spring","1611020-1138":"autumn","1611020-1149":"spring","1611020-1173":"autumn","1611150-0095":"spring","1611180-0049":"spring","1611200-0523":"spring","1611200-0524":"autumn","1611200-0525":"spring","1611300-0127":"spring","1611300-0295":"autumn","1611300-0330":"spring","1611300-0461":"spring","1611300-0578":"spring","1611300-0593":"spring","1611400-0052":"spring","1611400-0053":"autumn","1611400-0100":"spring","1611400-0101":"autumn","1611400-0102":"autumn","1611400-0103":"spring","1611400-0104":"spring","1611400-0105":"autumn","1611400-0106":"autumn","1611400-0107":"spring","1611400-0108":"spring","1611400-0109":"autumn","1611400-0110":"autumn","1611400-0253":"spring","1611400-0254":"autumn","1611400-0255":"spring","1611400-0256":"autumn","1611400-0396":"spring","1611400-0397":"autumn","1611400-0521":"spring","1611400-0522":"autumn","1611400-0524":"autumn","1611400-0529":"autumn","1611610-0127":"autumn","1611610-0128":"autumn","1611610-0129":"spring","1611610-0130":"spring","1611610-0205":"spring","1611610-0206":"autumn","1611610-0207":"autumn","1611610-0246":"spring","1611610-0264":"autumn","1611610-0265":"autumn","1611610-0277":"spring","1611610-0278":"autumn","1611610-0279":"spring","1611610-0281":"autumn","1611610-0393":"spring","1611610-0394":"autumn","1611610-0395":"spring","1611610-0550":"spring","1611610-0551":"spring","1611610-0552":"autumn","1611610-0554":"autumn","1611610-0629":"spring","1611610-0630":"autumn","1611610-0651":"spring","1611610-0652":"autumn","1611610-0663":"autumn","1611610-0664":"spring","1611610-0665":"spring","1611610-0666":"spring","1611610-0672":"spring","1611610-0706":"autumn","1611710-0086":"spring","1611710-0194":"autumn","1611710-0246":"autumn","1611910-0351":"autumn","1611910-0352":"autumn","1611920-0055":"spring","1611920-0056":"autumn","1611Z09-0019":"autumn","1611Z09-0069":"spring","1611Z09-0070":"spring","4611020-0022":"spring","4611020-0025":"autumn","4611020-0026":"spring","4611020-0027":"autumn","4611020-0028":"autumn","4611020-0029":"autumn","4611020-0146":"autumn","4611020-0149":"spring","4611020-0151":"spring","4611020-0152":"spring","4611020-0154":"spring","4611020-0155":"autumn","4611020-0156":"spring","4611020-0157":"spring","4611020-0158":"spring","4611020-0159":"autumn","4611020-0160":"autumn","4611020-0225":"spring","4611020-0355":"autumn","4611020-0358":"spring","4611020-0359":"spring","4611020-0360":"spring","4611020-0361":"autumn","4611020-0362":"autumn","4611020-0372":"spring","4611020-0373":"autumn","4611020-0382":"spring","4611020-0383":"autumn","4611020-0392":"spring","4611020-0395":"autumn","4611020-0398":"spring","4611020-0399":"autumn","4611020-0423":"autumn","4611020-0428":"autumn","4611020-0429":"spring","4611020-0431":"spring","4611020-0432":"autumn","4611020-0433":"spring","4611020-0434":"autumn","4611020-0436":"autumn","4611020-0514":"autumn","4611810-0076":"spring","4611810-0077":"spring","4611A10-0027":"spring","4611A10-0074":"spring","4611A10-0113":"spring","4611A10-0135":"autumn","4611A10-0136":"spring"};
       window.__ODDAY = {"1611020-0224":0,"1611020-0227":0,"1611020-0228":0,"1611020-0229":0,"1611020-0230":0,"1611020-0231":0,"1611020-0232":0,"1611020-0233":4,"1611020-0234":2,"1611020-0477":1,"1611020-0478":1,"1611020-0480":1,"1611020-0481":4,"1611020-0482":1,"1611020-0483":1,"1611020-0484":1,"1611020-0485":1,"1611020-0486":1,"1611020-0487":1,"1611020-0488":1,"1611020-0489":1,"1611020-0490":1,"1611020-0491":1,"1611020-0492":1,"1611020-0493":1,"1611020-0538":2,"1611020-0583":2,"1611020-0584":2,"1611020-0588":2,"1611020-0590":2,"1611020-0591":2,"1611020-0592":2,"1611020-0593":2,"1611020-0594":2,"1611020-0830":3,"1611020-0833":3,"1611020-0836":3,"1611020-0839":3,"1611020-0842":3,"1611020-0843":3,"1611020-0844":3,"1611020-0846":3,"1611020-1058":4,"1611020-1059":4,"1611020-1062":4,"1611020-1065":4,"1611020-1066":4,"1611020-1067":5,"1611020-1068":4,"1611020-1069":4,"1611020-1070":4,"1611020-1071":4,"1611020-1072":4,"1611020-1073":4,"1611020-1074":4,"1611020-1106":5,"1611020-1107":5,"1611020-1108":5,"1611020-1109":5,"1611020-1138":1,"1611020-1149":0,"1611020-1173":1,"4611020-0022":0,"4611020-0025":0,"4611020-0026":0,"4611020-0027":0,"4611020-0028":0,"4611020-0029":0,"4611020-0146":1,"4611020-0149":1,"4611020-0151":1,"4611020-0152":1,"4611020-0154":1,"4611020-0155":1,"4611020-0156":4,"4611020-0157":3,"4611020-0158":3,"4611020-0159":3,"4611020-0160":3,"4611020-0225":2,"4611020-0355":3,"4611020-0358":3,"4611020-0359":3,"4611020-0360":3,"4611020-0361":3,"4611020-0362":3,"4611020-0392":4,"4611020-0395":4,"4611020-0398":4,"4611020-0399":4,"4611020-0423":5,"4611020-0428":3,"4611020-0429":3,"4611020-0431":5,"4611020-0432":5,"4611020-0433":3,"4611020-0434":3,"4611020-0436":2,"1611150-0095":2,"1611180-0049":2,"1611200-0523":4,"1611200-0524":4,"1611200-0525":4,"1611300-0127":0,"1611300-0295":3,"1611300-0461":3,"1611400-0052":0,"1611400-0053":0,"1611400-0100":0,"1611400-0101":0,"1611400-0102":0,"1611400-0103":0,"1611400-0104":0,"1611400-0105":0,"1611400-0106":0,"1611400-0107":0,"1611400-0108":0,"1611400-0109":0,"1611400-0110":0,"1611400-0253":2,"1611400-0254":2,"1611400-0255":2,"1611400-0256":2,"1611400-0396":3,"1611400-0397":3,"1611400-0521":4,"1611400-0522":4,"1611400-0524":5,"1611400-0529":0,"1611610-0127":0,"1611610-0128":0,"1611610-0129":0,"1611610-0130":0,"1611610-0264":1,"1611610-0265":1,"1611610-0277":1,"1611610-0278":1,"1611610-0279":0,"1611610-0281":1,"1611610-0393":2,"1611610-0394":2,"1611610-0395":2,"1611610-0550":3,"1611610-0551":0,"1611610-0552":0,"1611610-0554":3,"1611610-0663":4,"1611610-0664":4,"1611610-0665":4,"1611610-0666":4,"1611710-0086":0,"1611710-0194":4,"1611710-0246":2,"4611810-0077":0,"1611910-0351":4,"1611910-0352":4,"4611A10-0027":0,"4611A10-0074":0,"4611A10-0113":3,"4611A10-0135":1,"4611A10-0136":1,"1611Z09-0019":1,"1611Z09-0069":4,"1611Z09-0070":4,"4611020-0514":1};</script>
+<!-- 起動高速化（master36・上智 #373 実機監査）：Sortable は元は <head> で
+     パースを止めていた。tt-snapshot-paint より後・本体スクリプトより前の
+     この位置なら、回線が遅くてもスプラッシュとスナップショットが
+     先に描け、本体からの利用順序も変わらない。利用側は全て
+     window.Sortable ガード済み（ドロワー並び替え・タブ順リスト）。
+     課題のドラッグ並び替えは if(false) で無効化済み。 -->
+<script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.2/Sortable.min.js"></script>
     <script src="courses-light.js"></script>
     <script>
       /* ---------- 管理者バッジ（第32弾） ----------
@@ -11615,7 +11704,7 @@ var rows = items.map(function(it){
           body: "締切は " + fmtDueFull(occMs) + " です"
         };
       }
-      function taskNotifDesired(){
+            function taskNotifDesired(){
         var out = {};
         var now = Date.now();
         tasks.forEach(function(t){
@@ -11628,6 +11717,7 @@ var rows = items.map(function(it){
           var txt = taskNotifText(t, occMs);
           out[taskNotifId(t.id, occDs)] = { fireMs: fire, title: txt.title, body: txt.body, taskId: t.id, occDs: occDs };
         });
+        if (remindAllOn()) remindAllDesired(out);
         return out;
       }
       function nativeNotifPlugin(){
@@ -11691,6 +11781,126 @@ var rows = items.map(function(it){
             if (p && typeof p.catch === "function") p.catch(function(){});
           }
         } catch (e) {}
+      }
+      /* ---------- 全課題リマインド（master32→master35） ----------
+         設定トグル（デフォルトOFF）を ON にすると、未完了のすべての課題
+         （手入力・Moodle連携のどちらも）に、締切の前日と当日に2回、
+         端末内ローカル通知を予約する。発火時刻は上智 #372 と同じ規則：
+         締切が 23:59（日付のみ）の課題は前日21:00・当日9:00、時刻つき
+         締切は締切の24時間前・3時間前。どちらの時刻も過去なら予約しない。
+         予約は上の reconcile（syncTaskNotifs）に相乗りし、課題の追加・
+         編集・削除・完了と iCal 取込・自動更新のたびに同期される。通知IDは
+         （課題id × 100000 + 40000 + slot × 20000 + 通算日 % 20000）で
+         決定的に作り、個別リマインドのID帯（通算日 % 100000 ≒ 20000番台）
+         とは重ならない（master32 から変更なし：既に予約済みの通知を
+         孤立させないため）。iOS の保留上限（64件）に収めるため、個別
+         リマインドを優先し、全課題分は合計60件までの空き枠へ締切の
+         近い順に入れる。設定の保存先はアカウント別（上智 #372）：
+         ログイン中は "…-v1::<uid>"、ゲストは flat キー。旧 flat キーに
+         "on" が残っている場合は初回だけアカウント側へ移行する
+         （__remindAllMigrate）。Web ではプラグインが無いため予約は
+         行われない（syncTaskNotifs がそのまま何もしない）。サーバー送信は
+         一切ない。 */
+      var REMIND_ALL_KEY = "aoyama-mikata-remind-all-v1";
+      var REMIND_ALL_NOTE_DEFAULT = "ONにすると、未完了のすべての課題（手入力・Moodle連携）に、締切の前日と当日に2回、この端末の中だけで通知を予約します。サーバーへの送信はありません。通知はアプリ版でのみ届きます。";
+      var REMIND_ALL_CAP = 60;
+      /* master35-remind35（上智 #372）：設定はアカウント別キーで持つ。
+         ゲスト（未ログイン）は従来の flat キー。次の利用者に前のアカウントの
+         設定が引き継がれないようにする。 */
+      function remindAllKey(){
+        try { var u = window.__fsUid; return u ? REMIND_ALL_KEY + "::" + u : REMIND_ALL_KEY; } catch (e) { return REMIND_ALL_KEY; }
+      }
+      function remindAllMigrate(){
+        try {
+          var u = window.__fsUid; if (!u) return;
+          var pk = REMIND_ALL_KEY + "::" + u;
+          if (localStorage.getItem(pk) === null && localStorage.getItem(REMIND_ALL_KEY) === "on"){
+            localStorage.setItem(pk, "on"); localStorage.removeItem(REMIND_ALL_KEY);
+          }
+        } catch (e) {}
+      }
+      window.__remindAllMigrate = remindAllMigrate;
+      function remindAllSet(on){
+        try {
+          if (on) localStorage.setItem(remindAllKey(), "on");
+          else localStorage.removeItem(remindAllKey());
+        } catch (e) {}
+      }
+      function remindAllOn(){
+        remindAllMigrate();
+        try { return localStorage.getItem(remindAllKey()) === "on"; } catch (e) { return false; }
+      }
+      function remindAllId(taskId, occDs, slot){
+        var days = Math.round(parseDateStr(occDs).getTime() / 86400000);
+        return taskId * 100000 + 40000 + slot * 20000 + (days % 20000);
+      }
+      /* master35-remind35（上智 #372 の taskRemindAllFires と同規則）：
+         23:59 締切は前日21:00・当日9:00、時刻つき締切は締切の24時間前・
+         3時間前。 */
+      function remindAllFires(occMs){
+        var d = new Date(occMs);
+        if (d.getHours() === 23 && d.getMinutes() === 59){
+          return [
+            new Date(d.getFullYear(), d.getMonth(), d.getDate() - 1, 21, 0).getTime(),
+            new Date(d.getFullYear(), d.getMonth(), d.getDate(), 9, 0).getTime()
+          ];
+        }
+        return [ occMs - 24 * 3600000, occMs - 3 * 3600000 ];
+      }
+      function remindAllDesired(out){
+        var now = Date.now();
+        var cands = [];
+        tasks.forEach(function(t){
+          if (t.done) return;
+          var occMs = taskEffDue(t);
+          if (!occMs) return;
+          var occDs = dateStrOf(new Date(occMs));
+          if (taskIsWeekly(t) && taskOccDoneOn(t, occDs)) return;
+          var fires = remindAllFires(occMs);
+          var txt = taskNotifText(t, occMs);
+          fires.forEach(function(fire, slot){
+            if (fire <= now) return;
+            cands.push({ id: remindAllId(t.id, occDs, slot), fireMs: fire, title: txt.title, body: txt.body, taskId: t.id, occDs: occDs });
+          });
+        });
+        cands.sort(function(a, b){ return a.fireMs - b.fireMs; });
+        cands.forEach(function(c){ if (Object.keys(out).length < REMIND_ALL_CAP) out[c.id] = c; });
+      }
+      function remindAllNote(msg){
+        var el = document.getElementById("remind-all-note");
+        if (el && msg) el.textContent = msg;
+      }
+      function remindAllPaint(){
+        var btn = document.getElementById("remind-all-toggle");
+        if (btn) btn.setAttribute("aria-checked", remindAllOn() ? "true" : "false");
+      }
+      window.__remindAllPaint = remindAllPaint;
+      function remindAllInit(){
+        var btn = document.getElementById("remind-all-toggle");
+        if (!btn) return;
+        remindAllPaint();
+        btn.addEventListener("click", function(){
+          /* master35-remind35（上智 #372）：許可は ON にするこのジェスチャの
+             中でのみ求め、許可された場合だけ ON にする。拒否されたら OFF の
+             まま理由を注記する。Web（プラグイン無し）では設定の保存だけ行う。 */
+          if (remindAllOn()){
+            remindAllSet(false); remindAllPaint(); remindAllNote(REMIND_ALL_NOTE_DEFAULT);
+            syncTaskNotifs(); /* reconcile が全課題リマインドだけを取り消す */
+            return;
+          }
+          var plugin = nativeNotifPlugin();
+          if (!plugin){ remindAllSet(true); remindAllPaint(); return; }
+          if (typeof plugin.requestPermissions !== "function"){ remindAllPaint(); return; }
+          plugin.requestPermissions().then(function(st){
+            if (st && st.display === "granted"){
+              remindAllSet(true); remindAllPaint(); remindAllNote(REMIND_ALL_NOTE_DEFAULT);
+              syncTaskNotifs();
+            } else {
+              remindAllSet(false); remindAllPaint();
+              remindAllNote("通知が許可されなかったため、リマインドはオフのままです。端末の設定でこのアプリの通知を許可すると使えます。");
+            }
+          }, function(){ remindAllPaint(); });
+        });
       }
       /* Web フォールバック：開いている間だけ、30秒ごとに締切リマインドを
          チェックして Notification API で鳴らす。発火済みキーは端末に
@@ -12109,7 +12319,9 @@ var rows = items.map(function(it){
          share）で決まる。友だちシートでは相手の週間時間割グリッドを、
          自分の時間割と同じ見た目で出す。 */
       var shareMaster = true;      /* 自分の時間割を共有する（全体。第28弾：既定オン。明示的にオフにした場合だけ shareUserSet とセットで尊重する） */
-      var shareUserSet = false;    /* 共有（全体／友達ごと）を自分で切り替えた記録があるか（第28弾） */
+      var shareUserSet = false;
+      var friendsLoaded = false;   /* 友だちリストが連携側から1回でも届いたか（master33-sharefix、上智 #371 と同等） */
+      var friendsLoadFailed = false; /* 直近の友だちリスト読込が失敗したか（連携側が __fbFriendsLoadFailed で知らせる） */    /* 共有（全体／友達ごと）を自分で切り替えた記録があるか（第28弾） */
       var FRIENDS = [];
       function friendById(id){ for (var i = 0; i < FRIENDS.length; i++) if (FRIENDS[i].id === id) return FRIENDS[i]; return null; }
       /* 友だちごとの共有の実効値（第28弾）：明示設定（shareSet）が
@@ -12199,10 +12411,19 @@ var rows = items.map(function(it){
       }
       function renderShareUI(){
         var masterBtn = document.getElementById("share-master");
-        if (masterBtn) masterBtn.disabled = !FRIENDS.length; masterBtn.setAttribute("aria-checked", (shareMaster && FRIENDS.length) ? "true" : "false");
+        /* master33-sharefix（上智 #371 と同等）：友だちリストが空でもスイッチは
+           無効化しない（読込失敗のたびに「押しても何も起きない」スイッチになる
+           事故の修正）。空の理由は下のノートに表示し、タップで読み込み直せる。 */
+        if (masterBtn){ masterBtn.disabled = false; masterBtn.setAttribute("aria-checked", shareMaster ? "true" : "false"); }
         var masterNote = document.getElementById("share-master-note");
         if (masterNote){
-          masterNote.textContent = !FRIENDS.length ? "友だちができると、時間割の共有を使えるようになります。" : (shareMaster
+          masterNote.textContent = !FRIENDS.length
+            ? (friendsLoadFailed
+              ? "友だちリストの読み込みに失敗しました。通信環境を確認して、スイッチを押すと読み込み直します。"
+              : (!friendsLoaded && window.__fbAccount
+                ? "友だちリストを読み込めていません。スイッチを押すと読み込み直します。"
+                : "友だちができると、時間割の共有を使えるようになります。"))
+            : (shareMaster
             ? "共有はオンです。友達ごとに「共有する／しない」は、友だちの行を開いた先の画面で一人ずつ切り替えられます。"
             : "いまは共有オフです。どの友達にも、あなたの時間割は表示されません。");
         }
@@ -12288,7 +12509,18 @@ var rows = items.map(function(it){
         }
       }
       var shareMasterBtn = document.getElementById("share-master");
-      if (shareMasterBtn) shareMasterBtn.addEventListener("click", function(){ if (!FRIENDS.length) return; shareMaster = !shareMaster; shareUserSet = true; renderShareUI(); __save(); });
+      if (shareMasterBtn) shareMasterBtn.addEventListener("click", function(){
+        if (!FRIENDS.length){
+          /* master33-sharefix：友だちが居ない／読み込めていないときに無言で
+             何もしない、をやめる。理由をトーストで見せ、ログイン中なら読み直す。 */
+          if (!window.__fbAccount){ showSylToast("ログインすると、時間割の共有を使えます"); return; }
+          showSylToast("友だちリストを読み込み直しています…");
+          if (typeof window.__fbRefreshFriends === "function"){ try { window.__fbRefreshFriends(); } catch (e) {} }
+          renderShareUI();
+          return;
+        }
+        shareMaster = !shareMaster; shareUserSet = true; renderShareUI(); __save();
+      });
       document.querySelectorAll("[data-share-friend]").forEach(function(b){
         b.addEventListener("click", function(){
           var f = friendById(b.getAttribute("data-share-friend"));
@@ -13103,7 +13335,12 @@ var rows = items.map(function(it){
           });
         });
       }
+      /* 連携側が友だちリストの読込に失敗したときに呼ぶ受け口（master33-sharefix）。
+         共有スイッチを無言で無効化せず、理由表示＋再試行に使う。 */
+      window.__fbFriendsLoadFailed = function(){ friendsLoadFailed = true; renderShareUI(); };
       window.__fbSetFriends = function(list){
+        if (list === null){ friendsLoaded = false; friendsLoadFailed = false; }
+        else { friendsLoaded = true; friendsLoadFailed = false; }
         var card = document.getElementById("friend-list-card");
         if (list === null){
           FRIENDS.length = 0;
@@ -18058,12 +18295,23 @@ var rows = items.map(function(it){
             /* 第27弾：ゲスト時代の実データを引き継いだ場合は、その保存を
                「今」として記録し、古いクラウド状態に上書きされないようにする */
             if (base) { try { localStorage.setItem(target + "::savedAt", String(Date.now())); } catch (e) {} }
+            /* master36（上智 #373 実機監査）：移行直後の端末状態は時間割が空
+               （intt/placed を引き継がないため）。このセッションの
+               初回プルでは、クラウドに時間割があれば時刻比較より
+               優先して取り込む（空の端末状態が完全なクラウドを
+               押し潰す競合の防止）。syncStatePull がこの旗を見る。 */
+            if (base) window.__fsMigratedGuest = true;
             /* 時間割はアカウントごとに分けるため、ゲストの intt は引き継がない */
           }
           if (!localStorage.getItem(target) && __factoryStr) localStorage.setItem(target, __factoryStr);
         } catch (e) {}
         __fsUid = uid;
         window.__fsUid = uid;
+        /* master35-remind35：リマインド設定もアカウント側へ（旧 flat キーの
+           "on" は初回だけ移行。次の利用者に前のアカウントの設定が残らない）。
+           スイッチ表示も切替先アカウントの状態に描き直す。 */
+        try { if (typeof window.__remindAllMigrate === "function") window.__remindAllMigrate(); } catch (e) {}
+        try { if (typeof window.__remindAllPaint === "function") window.__remindAllPaint(); } catch (e) {}
         /* 第45弾：履修登録プランもアカウント側へ切り替える（切替前に旧キーへ
            フラッシュ保存し、切替先のキーを読み直す。前のアカウントのプランが
            次のアカウントに見えることはない） */
@@ -18188,9 +18436,29 @@ var rows = items.map(function(it){
       function __syncSchedulePush(){
         if (!__fsUid || !__syncSt) return;
         if (typeof window.__fbPushState !== "function") return;
+        /* master36（上智 #373 実機監査）：初回プルが終わるまでは送信しない。
+           ログイン直後の端末状態は「種」や移行直後の部分状態の
+           ことがあり、それを先に送るとクラウド側の完全な状態を
+           上書きし、直後のプルでその部分状態が正として戻って
+           くる（起動のたびに科目が減って見える競合の原因）。
+           ゲートは連携モジュールがセッション開始時に閉じ、初回
+           プルの全経路で開ける。プル自体が来ない異常時の保険
+           として、閉じてから120秒で自動的に開ける。 */
+        if (!window.__syncPullDone) {
+          if (!__syncSt.gateSince) __syncSt.gateSince = Date.now();
+          if (Date.now() - __syncSt.gateSince < 120000) {
+            if (__syncSt.timer) return;
+            __syncSt.timer = setTimeout(function(){ __syncSt.timer = null; __syncSchedulePush(); }, 1500);
+            return;
+          }
+        }
+        __syncSt.gateSince = 0;
         if (__syncSt.timer) return;
         __syncSt.timer = setTimeout(function(){
           __syncSt.timer = null;
+          /* 発火時点でもゲートを確認する（予約後にログインし直した
+             場合など、予約した push がプルより先に走らないように） */
+          if (!window.__syncPullDone && __syncSt.gateSince && Date.now() - __syncSt.gateSince < 120000) { __syncSchedulePush(); return; }
           try {
             var ex = window.__stateExport();
             if (!ex || !ex.fullstate) return;
@@ -18237,6 +18505,7 @@ var rows = items.map(function(it){
          （課題フォーム保存側の処理）。連携課題を削除しても Moodle 側に
          残っていれば次の更新で戻るので、完了はチェックで行う。 */
       var ICAL_KEY = "aoyama-mikata-ical-v1";
+      var ICAL_AUTO_MS = 3 * 3600000; /* 自動更新の最小間隔（手動更新は対象外。master32で上智 #369 に整合） */
       var icalBusy = false;
       /* 保存キーはアカウント別（ICAL_KEY::uid）。未ログイン時は単一キー。
          旧版の単一キーからの移行は起動時の tt-snapshot-paint が一度だけ行う
@@ -18261,7 +18530,7 @@ var rows = items.map(function(it){
       }
       function icalLoad(){
         try { var s = JSON.parse(localStorage.getItem(icalKey()) || "null"); if (s && typeof s === "object") return s; } catch (e) {}
-        return { url: "", fetchedAt: 0, events: [] };
+        return { url: "", fetchedAt: 0, attempt: 0, events: [] };
       }
       function icalStore(s){ try { localStorage.setItem(icalKey(), JSON.stringify(s)); } catch (e) {} }
       function icalNorm(s){
@@ -18413,24 +18682,32 @@ function icalSetStatus(msg, isErr){
         el.textContent = msg || "";
         el.classList.toggle("err", !!isErr);
       }
-      function icalRender(){
+            function icalRender(){
         var s = icalLoad();
         var inp = document.getElementById("ical-url");
         var act = document.getElementById("ical-actions");
         var meta = document.getElementById("ical-meta");
+        var card = document.getElementById("ical-card");
+        /* 連携済みのときはカードを .linked にして、設定用UIを畳み、
+           状態表示と更新・解除だけを小さく出す（master32・表示のみ） */
+        if (card) card.classList.toggle("linked", !!s.url);
         if (inp && document.activeElement !== inp) inp.value = s.url || "";
         if (act) act.hidden = !s.url;
         if (meta){
           meta.textContent = s.url ? ("連携中：" + (Array.isArray(s.events) ? s.events.length : 0) + "件の締切を取り込み済み" + (s.fetchedAt ? "（最終取得 " + new Date(s.fetchedAt).toLocaleString() + "）" : "")) : "";
         }
       }
-      function icalRefresh(manual){
+            function icalRefresh(manual){
         var s = icalLoad();
         var url = (s.url || "").trim();
         if (!url){ if (manual) icalSetStatus("先にカレンダーURLを貼り付けて「取り込む」を押してください。", true); return; }
         if (icalBusy) return;
         icalBusy = true;
-        icalSetStatus("Moodleから取得中…", false);
+        /* 試行時刻は成功・失敗のどちらでも記録する（自動更新の間隔判定用。
+           master32で上智 #369 に整合） */
+        s.attempt = Date.now();
+        icalStore(s);
+        if (manual) icalSetStatus("Moodleから取得中…", false);
         icalFetchText(url).then(function(text){
           if (String(text).indexOf("BEGIN:VCALENDAR") < 0) throw new Error("not-ics");
           var evs = [];
@@ -18440,19 +18717,37 @@ function icalSetStatus(msg, isErr){
           st.url = url; st.fetchedAt = Date.now(); st.events = evs;
           icalStore(st);
           icalReconcile();
+          syncTaskNotifs(); /* 取り込んだ課題の締切リマインド予約を同期（master32） */
           if (typeof __save === "function") __save();
           renderTasks(); refreshSched();
           icalBusy = false;
           icalRender();
-          icalSetStatus("取り込み完了：" + evs.length + "件の締切を反映しました。", false);
+          if (manual) icalSetStatus("取り込み完了：" + evs.length + "件の締切を反映しました。", false);
         }).catch(function(){
           icalBusy = false;
           icalRender();
           if (manual) icalSetStatus("取得できませんでした。URLが正しいか（MoodleでURLを再発行すると古いURLは使えなくなります）、ネットワーク接続を確認してください。Web版ではブラウザの制限で取得できない場合があります。その場合はアプリ版でお試しください。", true);
         });
       }
+      /* 自動更新：起動5秒後と課題タブ表示時に呼ばれる。前回の試行（成功・
+         失敗とも）から ICAL_AUTO_MS（3時間）以上経っていなければ何もしない。
+         自動更新はメッセージを一切出さない（失敗しても静かに諦める）。
+         手動の「今すぐ更新」はこの関数を通らず、従来どおり表示する。 */
+      function icalAutoRefresh(){
+        var s = icalLoad();
+        if (!s.url || icalBusy) return;
+        var lastTry = Math.max(s.fetchedAt || 0, s.attempt || 0);
+        if (Date.now() - lastTry <= ICAL_AUTO_MS) return;
+        icalRefresh(false);
+      }
       function icalInit(){
         icalReconcile();
+        var helpBtn = document.getElementById("ical-help-toggle");
+        var helpBody = document.getElementById("ical-help");
+        if (helpBtn && helpBody) helpBtn.addEventListener("click", function(){
+          helpBody.hidden = !helpBody.hidden;
+          helpBtn.setAttribute("aria-expanded", helpBody.hidden ? "false" : "true");
+        });
         var saveBtn = document.getElementById("ical-save");
         if (saveBtn) saveBtn.addEventListener("click", function(){
           var inp = document.getElementById("ical-url");
@@ -18467,8 +18762,9 @@ function icalSetStatus(msg, isErr){
         if (rf) rf.addEventListener("click", function(){ icalRefresh(true); });
         var rm = document.getElementById("ical-remove");
         if (rm) rm.addEventListener("click", function(){
-          var st = icalLoad(); st.url = ""; st.events = []; st.fetchedAt = 0; icalStore(st);
+          var st = icalLoad(); st.url = ""; st.events = []; st.fetchedAt = 0; st.attempt = 0; icalStore(st);
           icalReconcile();
+          syncTaskNotifs(); /* 連携解除で消えた課題の通知も取り消す（master32） */
           if (typeof __save === "function") __save();
           renderTasks(); refreshSched();
           icalRender();
@@ -18480,14 +18776,14 @@ function icalSetStatus(msg, isErr){
         var vt = document.getElementById("view-task");
         if (vt && window.MutationObserver){
           new MutationObserver(function(){
-            if (vt.classList.contains("on")){ icalReconcile(); renderTasks(); var s2 = icalLoad(); if (s2.url && Date.now() - (s2.fetchedAt || 0) > 30 * 60000) icalRefresh(false); }
+            if (vt.classList.contains("on")){ icalReconcile(); syncTaskNotifs(); renderTasks(); icalAutoRefresh(); }
           }).observe(vt, { attributes: true, attributeFilter: ["class"] });
         }
-        /* 起動時：URL保存済みで前回取得から30分以上なら裏で1回更新する（失敗しても静かに諦める） */
-        var s0 = icalLoad();
-        if (s0.url && Date.now() - (s0.fetchedAt || 0) > 30 * 60000) icalRefresh(false);
+        /* 起動5秒後：URL保存済みで前回の試行から3時間以上なら裏で1回更新する（失敗しても静かに諦める） */
+        setTimeout(function(){ icalAutoRefresh(); }, 5000);
       }
       icalInit();
+      remindAllInit();
       setInterval(__save, 800);
       window.addEventListener("pagehide", __save);
       document.addEventListener("visibilitychange", function(){ if (document.visibilityState === "hidden") __save(); });
@@ -30917,12 +31213,14 @@ var FMT = {
         try {
           const friends = await loadFriends(acct.uid);
           if (typeof window.__fbSetFriends === "function") window.__fbSetFriends(friends);
-        } catch (e) { console.warn("友だちリストの読み込みに失敗しました", e); }
+        } catch (e) { console.warn("友だちリストの読み込みに失敗しました", e); if (typeof window.__fbFriendsLoadFailed === "function") { try { window.__fbFriendsLoadFailed(); } catch (e2) {} } }
         try {
           const req = await loadRequests(acct.uid);
           if (typeof window.__fbSetRequests === "function") window.__fbSetRequests(req.received, req.sent);
         } catch (e) { console.warn("申請リストの読み込みに失敗しました", e); }
       }
+      /* 本体側（共有スイッチのタップ）から友だちリストを読み直す受け口（master33-sharefix） */
+      window.__fbRefreshFriends = () => { refreshFriendsAndRequests(); };
 
       if (auth && db) {
         window.__fbSearchUsers = (rawQ, normQ) => searchUsers(rawQ, normQ);
@@ -31518,17 +31816,34 @@ var FMT = {
         const syncStatePull = async (user) => {
           try {
             const snap = await getDoc(doc(db, "users", user.uid, "private", "state"));
-            if (!snap.exists()) return false;
+            if (!snap.exists()) { window.__syncPullDone = true; return false; }
             const v = snap.data() || {};
-            if (!v.fullstate || typeof v.updatedAt !== "number") return false;
+            if (!v.fullstate || typeof v.updatedAt !== "number") { window.__syncPullDone = true; return false; }
             const localAt = (typeof window.__stateSavedAt === "function") ? window.__stateSavedAt() : 0;
-            if (v.updatedAt > localAt && typeof window.__stateImport === "function") {
+            /* master36（上智 #373 実機監査）：ゲスト移行直後の端末は時間割が
+               空で savedAt だけが新しいため、時刻比較では完全な
+               クラウド時間割を取り込めず、その後の送信でクラウドを
+               空に上書きしてしまう。移行セッションに限り、端末の
+               時間割が空でクラウドに時間割があれば時刻によらず
+               取り込む。 */
+            let takeCloud = v.updatedAt > localAt;
+            if (!takeCloud && window.__fsMigratedGuest && typeof window.__stateExport === "function") {
+              try {
+                const cnt = (s) => { try { const o = JSON.parse(s || "{}"); return o && o.placed ? Object.keys(o.placed).length : 0; } catch (e) { return 0; } };
+                const ex = window.__stateExport();
+                if (ex && cnt(ex.fullstate) === 0 && cnt(v.fullstate) > 0) takeCloud = true;
+              } catch (e) { /* 判定できなければ従来の時刻比較どおり */ }
+            }
+            if (takeCloud && typeof window.__stateImport === "function") {
               window.__stateImport(v.fullstate, (typeof v.intt === "string") ? v.intt : null, v.updatedAt, (typeof v.regplan === "string") ? v.regplan : null);
+              window.__syncPullDone = true;
               return true;
             }
+            window.__syncPullDone = true;
             return false;
           } catch (e) {
             console.warn("状態のクラウド同期（受信）に失敗しました", e);
+            window.__syncPullDone = true;
             return false;
           }
         };
@@ -32166,6 +32481,10 @@ var FMT = {
             if (typeof window.__fsSetAccount === "function") {
               try { window.__fsSetAccount(null); } catch (e) { /* 保存先の切替失敗を連携側に伝播させない */ }
             }
+            /* master36（上智 #373 実機監査）：ログアウト時は uid
+               マーカーも消す（スナップショット本体は tt-snap-save
+               側が認証 null 遷移で全消去する）。 */
+            try { localStorage.removeItem("mikata-auth-uid-v1"); } catch (e) { /* マーカー消去の失敗を連携側に伝播させない */ }
             /* 第35弾：ログアウト時はお知らせバナーも消す */
             if (typeof window.__fbSetAnnounce === "function") {
               try { window.__fbSetAnnounce(null); } catch (e) { /* バナーの後片付けの失敗を連携側に伝播させない */ }
@@ -32180,6 +32499,11 @@ var FMT = {
           if (typeof window.__fsSetAccount === "function") {
             try { window.__fsSetAccount(user.uid); } catch (e) { /* 保存先の切替失敗を連携側に伝播させない */ }
           }
+          /* master36（上智 #373 実機監査）：次回起動のスナップショット
+             参照用に uid だけを端末内へ控える（トークン類は含めない）。
+             SDK の永続化形式に依存せず tt-snap-boot が同期で引ける。 */
+          try { localStorage.setItem("mikata-auth-uid-v1", user.uid); } catch (e) { /* マーカー保存の失敗を連携側に伝播させない */ }
+          window.__syncPullDone = false; /* このログインの初回プルが終わるまで本体側の送信ゲートを閉じる */
           try {
             const data = await ensureUserDoc(user);
             applyLoggedIn(user, data);
@@ -32205,6 +32529,7 @@ var FMT = {
             console.warn("友だちリストの読み込みに失敗しました", e);
             const note = el("fb-acct-note");
             if (note) note.textContent = "友だちリストの読み込みに失敗しました。通信環境を確認してください。";
+            if (typeof window.__fbFriendsLoadFailed === "function") { try { window.__fbFriendsLoadFailed(); } catch (e2) {} }
           }
           /* 届いた申請と申請中マーカーを読み込んで、アプリ側に渡す */
           try {
@@ -32374,17 +32699,20 @@ var FMT = {
 </script>
 <script id="tt-snapshot-save">
 /* 時間割スナップショットの保存（master29・2026-12-09、master31で上智
-   #367 と同等のアカウント別キー・保護に強化）: 時間割グリッドと
+   #367 と同等のアカウント別キー・保護に強化、master36で上智 #373
+   と同等の週キー・ハイライト除去）: 時間割グリッドと
    単位バーは renderTT / renderCreditsBar が innerHTML を書き換えることで
    更新される（どちらもメインスクリプトの IIFE 内で window に出ていない
    ため、関数の差し替えではなく MutationObserver で検知する）。科目の
    追加・削除・色変更・学期切替・アカウント切替はすべてグリッドの
    再描画を通るため、スナップショットがユーザー操作で古くなることはない。
-   キーはアカウント別（aoyama-mikata-ttsnap-v1::uid）。起動直後の保護中
+   キーはアカウント別（aoyama-mikata-ttsnap-v1::uid）のみ（master32：
+   未ログイン時は保存せず、ログアウト時は全キーを消去する）。起動直後の保護中
    （スナップショット表示中）は保存しない。次回起動時は tt-snapshot-paint
    がこれを即時表示する。 */
 (function(){
   var pending = false;
+  var lastMut = 0; /* master33-snapsettle: 最後にグリッドが変化した時刻 */
   /* 認証コールバックがまだ走っていなくても、永続セッションの uid が
      分かればそちらを使う（認証復元より先に保存が走っても、ゲスト用
      単一キーへ誤って書かないため。paint 側と同じ読み方）。 */
@@ -32403,10 +32731,26 @@ var FMT = {
   }
   function snapKey(){
     var uid = snapUid();
-    return uid ? "aoyama-mikata-ttsnap-v1::" + uid : "aoyama-mikata-ttsnap-v1";
+    /* master32：未ログイン・認証未解決の間は保存しない（null を返す） */
+    return uid ? "aoyama-mikata-ttsnap-v1::" + uid : null;
+  }
+  /* master36：本編 renderTT の dateStrForWeekday と同じ週キー（月曜始まりの
+     YYYY-MM-DD）。スナップショットはその週の日付と、その週の
+     休講/教室変更バッジを含むため、週が変われば中身も変わる。 */
+  function weekKeyNow(){
+    var t = new Date();
+    var mon = new Date(t.getFullYear(), t.getMonth(), t.getDate() - ((t.getDay() + 6) % 7));
+    function p2(n){ return (n < 10 ? "0" : "") + n; }
+    return mon.getFullYear() + "-" + p2(mon.getMonth() + 1) + "-" + p2(mon.getDate());
   }
   function save(){
     pending = false;
+    /* master33-snapsettle: 描画が落ち着いて（800ms 変化なし）から保存する。
+       起動中にデータが段階的に届いて部分描画されている最中の状態を
+       スナップショットとして保存すると、次回起動の初回表示がその部分状態に
+       汚染される。落ち着いていなければ保存を先送りする（pagehide 時も同様で、
+       その場合は前回のスナップショットを残す）。 */
+    if (Date.now() - lastMut < 800) { schedule(); return; }
     try {
       if (window.__ttSnapProtect) return;
       var g = document.getElementById("tt-grid");
@@ -32420,12 +32764,22 @@ var FMT = {
       var bar = document.getElementById("tt-credits-bar");
       var wc = document.getElementById("tt-week-changes");
       var dl = document.getElementById("tt-deadlines");
-      localStorage.setItem(snapKey(), JSON.stringify({
-        g: g.innerHTML,
+      var skey = snapKey();
+      if (!skey) return; /* 未ログイン時は保存しない（master32） */
+      /* master36（上智 #373 実機監査）：ハイライト（今日・現在時限）は
+         保存しない。開いた日時に応じて本編が付け直すものなので、焼き込んで
+         次回起動で見せると実描画との差分になり「表示が変わった」ように見える。 */
+      var tmp = document.createElement("div");
+      tmp.innerHTML = g.innerHTML;
+      var hl = tmp.querySelectorAll(".today, .now, .nowcell");
+      for (var j = 0; j < hl.length; j++) { hl[j].classList.remove("today"); hl[j].classList.remove("now"); hl[j].classList.remove("nowcell"); }
+      localStorage.setItem(skey, JSON.stringify({
+        g: tmp.innerHTML,
         p: pill ? pill.textContent : "",
         c: bar ? bar.innerHTML : "",
         w: wc ? wc.innerHTML : "", wh: wc ? !!wc.hidden : true,
         d: dl ? dl.innerHTML : "", dh: dl ? !!dl.hidden : true,
+        wk: weekKeyNow(),
         codes: codes,
         t: Date.now()
       }));
@@ -32438,7 +32792,7 @@ var FMT = {
   }
   function start(){
     if (window.MutationObserver){
-      var mo = new MutationObserver(schedule);
+      var mo = new MutationObserver(function(){ lastMut = Date.now(); schedule(); }); /* master33-snapsettle */
       var g = document.getElementById("tt-grid");
       var bar = document.getElementById("tt-credits-bar");
       if (g) mo.observe(g, { childList: true, subtree: true, characterData: true });
@@ -32453,11 +32807,27 @@ var FMT = {
     var lastUid = null;
     setInterval(function(){
       var u = window.__fsUid || "";
-      if (u !== lastUid) { lastUid = u; schedule(); }
+      if (u === lastUid) return;
+      var wasSignedIn = !!lastUid;
+      lastUid = u;
+      if (!u && wasSignedIn){
+        /* ログアウト（認証が null へ遷移）：端末内のスナップショットを
+           すべて消し、前の利用者の時間割が残らないようにする（master32、
+           上智 #369 と同等） */
+        try {
+          var rm = [];
+          for (var i = 0; i < localStorage.length; i++){ var k = localStorage.key(i); if (k && k.indexOf("aoyama-mikata-ttsnap-v1") === 0) rm.push(k); }
+          for (var j = 0; j < rm.length; j++) localStorage.removeItem(rm[j]);
+        } catch (e) {}
+        return;
+      }
+      schedule();
     }, 500);
     /* このスクリプトは本編の起動カスケードより後で実行されるため、
-       初回描画は既に終わっている。まず現在の表示をそのまま保存する。 */
-    save();
+       初回描画は既に終わっている。まず現在の表示をそのまま保存する
+       （master33-snapsettle: 保存は schedule 経由で落ち着いてから）。 */
+    lastMut = Date.now();
+    schedule();
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
   else start();
