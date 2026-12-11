@@ -3691,26 +3691,26 @@ html[data-appearance="light"] .pd-act-del{ background:#fbe0e4; color:#93303f; }
 .tk2-title{ font-size:27px; font-weight:800; margin:0; color:var(--app-ink); letter-spacing:.01em; }
 .tk2-count{ font-size:13px; color:var(--app-sub); }
 .tk2-count b{ color:var(--app-ink); font-size:15px; font-weight:800; }
-.tk2-month{ font-size:12.5px; font-weight:700; color:var(--app-sub); margin:14px 2px 2px; }
-.tk2-group{ display:flex; gap:10px; margin:0 0 12px; }
-.tk2-rail{ flex:0 0 44px; text-align:center; padding-top:13px; }
+.tk2-month{ font-size:12.5px; font-weight:700; color:var(--app-sub); margin:16px 2px 6px; letter-spacing:.04em; }
+.tk2-group{ display:flex; gap:10px; margin:0 0 14px; }
+.tk2-rail{ flex:0 0 44px; text-align:center; padding-top:14px; }
 .tk2-day{ display:block; font-size:24px; font-weight:800; line-height:1.15; color:var(--app-ink); }
-.tk2-wd{ display:block; font-size:12px; color:var(--app-sub); margin-top:1px; }
+.tk2-wd{ display:block; font-size:12px; color:var(--app-sub); margin-top:2px; }
 .tk2-rail.today .tk2-day{ color:var(--claret); }
 .tk2-rail.today .tk2-wd{ color:var(--claret); font-weight:700; }
 .tk2-card{ flex:1 1 auto; min-width:0; background:var(--app-card); border:1px solid var(--app-line); border-radius:18px; overflow:hidden; }
-#task-list .task-row.tk2-row{ background:transparent; border:0; border-radius:0; box-shadow:none; margin:0; padding:13px 14px; display:flex; align-items:center; gap:10px; flex-wrap:nowrap; }
+#task-list .task-row.tk2-row{ background:transparent; border:0; border-radius:0; box-shadow:none; margin:0; padding:14px; display:flex; align-items:center; gap:12px; flex-wrap:nowrap; }
 #task-list .tk2-expired .task-row.tk2-row{ flex-wrap:wrap; }
 #task-list .tk2-card .task-row.tk2-row + .task-row.tk2-row{ border-top:1px solid var(--app-line); }
-.tk2-main{ display:flex; align-items:flex-end; justify-content:space-between; gap:10px; }
-.tk2-texts{ min-width:0; display:block; }
-.tk2-name{ font-size:16px; font-weight:700; display:block; }
-.tk2-course{ display:block; font-size:13px; color:var(--app-sub); margin-top:2px; }
-.tk2-memo{ display:block; font-size:12px; color:var(--app-sub); margin-top:2px; }
+.tk2-main{ display:flex; align-items:flex-start; justify-content:space-between; gap:12px; }
+.tk2-texts{ flex:1 1 auto; min-width:0; display:block; }
+.tk2-name{ font-size:16px; font-weight:800; line-height:1.4; letter-spacing:.01em; display:block; }
+.tk2-course{ display:block; font-size:12.5px; line-height:1.45; color:var(--app-sub); margin-top:3px; }
+.tk2-memo{ display:block; font-size:12px; line-height:1.5; color:var(--app-sub); margin-top:3px; }
 .tk2-orig{ display:block; font-size:12px; color:#c22f47; margin-top:2px; }
-.tk2-meta{ flex:0 0 auto; text-align:right; display:block; }
-.tk2-time{ display:block; font-size:13px; color:var(--app-sub); font-variant-numeric:tabular-nums; }
-.tk2-meta .task-remain{ display:block; margin-top:2px; font-size:12.5px; color:var(--app-sub); }
+.tk2-meta{ flex:0 0 auto; text-align:right; display:block; padding-top:2px; }
+.tk2-time{ display:block; font-size:14px; font-weight:700; line-height:1.4; color:var(--app-sub); font-variant-numeric:tabular-nums; white-space:nowrap; }
+.tk2-meta .task-remain{ display:block; margin-top:3px; font-size:12.5px; line-height:1.4; color:var(--app-sub); font-variant-numeric:tabular-nums; white-space:nowrap; }
 .tk2-meta .task-remain.soon{ color:var(--claret); }
 .tk2-meta .task-remain.over{ color:#c22f47; }
 #task-list .task-check.tk2-check{ width:27px; height:27px; min-height:27px; border-width:1.5px; border-color:#C8C2B8; font-size:14px; color:#fff; }
@@ -5245,16 +5245,15 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
               .ical-btn.sub{ background:none; border:1.5px solid var(--app-line); color:var(--app-ink); }
               .ical-btn:active{ transform:scale(.98); }
               .ical-actions{ display:flex; gap:8px; margin-top:10px; }
-              .ical-meta{ font-size:12px; color:var(--app-sub); margin:10px 0 0; line-height:1.6; }
               .ical-status{ font-size:12.5px; color:var(--app-ink); margin:8px 0 0; line-height:1.6; }
               .ical-status.err{ color:#c22f47; }
+              .ical-status:empty{ display:none; }
               .ical-open{ display:block; text-align:center; text-decoration:none; margin:0 0 10px; box-sizing:border-box; }
               .ical-note{ font-size:11.5px; line-height:1.7; color:var(--app-sub); margin:10px 0 0; }
               .ical-help-toggle{ display:flex; align-items:center; gap:4px; width:100%; margin:12px 0 0; padding:9px 0 0; background:none; border:0; border-top:1px solid var(--app-line); color:var(--app-sub); font:inherit; font-size:12px; font-weight:700; cursor:pointer; }
               .ical-help-toggle .chev{ display:inline-block; transition:transform .18s; }
               .ical-help-toggle[aria-expanded="true"] .chev{ transform:rotate(90deg); }
               .ical-card.linked .ical-desc, .ical-card.linked .ical-open, .ical-card.linked .ical-row{ display:none; }
-              .ical-card.linked .ical-meta{ margin-top:0; }
               .ical-card.linked .ical-actions{ margin-top:8px; }
               .ical-card.linked .ical-actions .ical-btn{ padding:8px 12px; font-size:12.5px; }
               .tk2-ical-badge{ display:inline-block; font-size:10px; font-weight:800; color:#fff; background:var(--task); border-radius:6px; padding:2px 6px; margin-left:6px; vertical-align:2px; }
@@ -5267,7 +5266,6 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
                 <input id="ical-url" type="url" inputmode="url" autocomplete="off" placeholder="https://lms.aim.aoyama.ac.jp/calendar/export_execute.php?…" aria-label="MoodleのカレンダーURL" />
                 <button type="button" class="ical-btn" id="ical-save">取り込む</button>
               </div>
-              <p class="ical-meta" id="ical-meta"></p>
               <p class="ical-status" id="ical-status" role="status"></p>
               <div class="ical-actions" id="ical-actions" hidden>
                 <button type="button" class="ical-btn sub" id="ical-refresh">今すぐ更新</button>
@@ -5289,13 +5287,14 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
               .remind-all-row{ display:flex; align-items:center; justify-content:space-between; gap:10px; }
               .remind-all-lb{ font-size:13.5px; font-weight:800; color:var(--app-ink); }
               .remind-all-note{ font-size:11.5px; line-height:1.7; color:var(--app-sub); margin:8px 0 0; }
+              .remind-all-note:empty{ display:none; }
             </style>
             <div class="remind-all-card" id="remind-all-card">
               <div class="remind-all-row">
                 <span class="remind-all-lb">締切リマインド（すべての課題）</span>
                 <span class="sw"><button type="button" class="switch" id="remind-all-toggle" role="switch" aria-checked="false" aria-label="締切リマインド（すべての課題）"></button></span>
               </div>
-              <p class="remind-all-note" id="remind-all-note">ONにすると、未完了のすべての課題（手入力・Moodle連携）に、締切の前日と当日に2回、この端末の中だけで通知を予約します。サーバーへの送信はありません。通知はアプリ版でのみ届きます。</p>
+              <p class="remind-all-note" id="remind-all-note"></p>
             </div>
             <div id="task-list"></div>
             <button type="button" class="task-done-toggle" id="task-history-open">課題の履歴</button>
@@ -12156,7 +12155,9 @@ var rows = items.map(function(it){
          行われない（syncTaskNotifs がそのまま何もしない）。サーバー送信は
          一切ない。 */
       var REMIND_ALL_KEY = "aoyama-mikata-remind-all-v1";
-      var REMIND_ALL_NOTE_DEFAULT = "ONにすると、未完了のすべての課題（手入力・Moodle連携）に、締切の前日と当日に2回、この端末の中だけで通知を予約します。サーバーへの送信はありません。通知はアプリ版でのみ届きます。";
+      /* master47: 説明文は削除（デフォルトは空＝非表示）。許可拒否時の
+         エラーフィードバックだけを注記に出す。 */
+      var REMIND_ALL_NOTE_DEFAULT = "";
       var REMIND_ALL_CAP = 60;
       /* master35-remind35（上智 #372）：設定はアカウント別キーで持つ。
          ゲスト（未ログイン）は従来の flat キー。次の利用者に前のアカウントの
@@ -12222,7 +12223,7 @@ var rows = items.map(function(it){
       }
       function remindAllNote(msg){
         var el = document.getElementById("remind-all-note");
-        if (el && msg) el.textContent = msg;
+        if (el) el.textContent = msg || "";
       }
       function remindAllPaint(){
         var btn = document.getElementById("remind-all-toggle");
@@ -19200,16 +19201,13 @@ function icalSetStatus(msg, isErr){
         var s = icalLoad();
         var inp = document.getElementById("ical-url");
         var act = document.getElementById("ical-actions");
-        var meta = document.getElementById("ical-meta");
         var card = document.getElementById("ical-card");
         /* 連携済みのときはカードを .linked にして、設定用UIを畳み、
-           状態表示と更新・解除だけを小さく出す（master32・表示のみ） */
+           タイトルと更新・解除だけを小さく出す（master32・表示のみ。
+           master47 で連携状態の表示文は削除） */
         if (card) card.classList.toggle("linked", !!s.url);
         if (inp && document.activeElement !== inp) inp.value = s.url || "";
         if (act) act.hidden = !s.url;
-        if (meta){
-          meta.textContent = s.url ? ("連携中：" + (Array.isArray(s.events) ? s.events.length : 0) + "件の締切を取り込み済み" + (s.fetchedAt ? "（最終取得 " + new Date(s.fetchedAt).toLocaleString() + "）" : "")) : "";
-        }
       }
             function icalRefresh(manual){
         var s = icalLoad();
@@ -19221,7 +19219,6 @@ function icalSetStatus(msg, isErr){
            master32で上智 #369 に整合） */
         s.attempt = Date.now();
         icalStore(s);
-        if (manual) icalSetStatus("Moodleから取得中…", false);
         icalFetchText(url).then(function(text){
           if (String(text).indexOf("BEGIN:VCALENDAR") < 0) throw new Error("not-ics");
           var evs = [];
@@ -19236,7 +19233,7 @@ function icalSetStatus(msg, isErr){
           renderTasks(); refreshSched();
           icalBusy = false;
           icalRender();
-          if (manual) icalSetStatus("取り込み完了：" + evs.length + "件の締切を反映しました。", false);
+          icalSetStatus("", false); /* master47: 完了メッセージは出さない（エラー表示だけ消す） */
         }).catch(function(){
           icalBusy = false;
           icalRender();
@@ -19277,12 +19274,21 @@ function icalSetStatus(msg, isErr){
         var rm = document.getElementById("ical-remove");
         if (rm) rm.addEventListener("click", function(){
           var st = icalLoad(); st.url = ""; st.events = []; st.fetchedAt = 0; st.attempt = 0; icalStore(st);
+          /* master48: 連携解除で取り込んだ課題も一覧から外す（利用者決定
+             2026-12-11）。src:"ical" の課題だけを除去し、手入力（src 無し。
+             編集シートで保存して独立した元連携課題を含む）は触らない。
+             icalReconcile の s.url ガード（他アカウント保護）は他経路の
+             ためにそのまま残し、明示的な解除操作でのみここで消す。
+             直後の syncTaskNotifs が消えた課題の通知予約を取り消す。 */
+          for (var i = tasks.length - 1; i >= 0; i--){
+            if (tasks[i] && tasks[i].src === "ical") tasks.splice(i, 1);
+          }
           icalReconcile();
           syncTaskNotifs(); /* 連携解除で消えた課題の通知も取り消す（master32） */
           if (typeof __save === "function") __save();
           renderTasks(); refreshSched();
           icalRender();
-          icalSetStatus("連携を解除しました。取り込んだ課題は一覧から外れました（手入力の課題はそのまま残っています）。", false);
+          icalSetStatus("", false); /* master47: 解除メッセージは出さない */
         });
         icalRender();
         /* 課題タブを開くたびにキャッシュ済みフィードと一覧を突き合わせる
