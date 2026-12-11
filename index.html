@@ -6,9 +6,10 @@
     <script>
     /* 起動診断（master40・Phase 1）: 起動経路の各段階の時刻を
        performance.now()（ページ読み込み開始＝timeOrigin からの ms）で
-       記録し、端末内 localStorage に直近5回分だけ残す。マイページの
-       「起動診断」欄に表示する。計測は常時有効だが、既存の表示・
-       挙動には一切触れない（記録と診断欄への表示のみ）。アイコンを
+       記録し、端末内 localStorage に直近5回分だけ残す。表示欄は
+       master46 で完全削除（管理者含め誰にも表示しない）。計測・記録
+       自体は背景で従来どおり続ける。既存の表示・挙動には一切
+       触れない。アイコンを
        タップしてから読み込みが始まるまでの時間（OS・WebView 起動）は
        Web 側からは観測できないため、ここには含まれない。 */
     (function(){
@@ -28,65 +29,20 @@
           localStorage.setItem(KEY, JSON.stringify(a));
         } catch (e) {}
       }
-      function fmt(n){ return (n == null) ? "—" : (Math.round(n) + " ms"); }
-      var LABELS = [
-        ["head",   "JS開始"],
-        ["splash", "スプラッシュ表示"],
-        ["paint",  "スプラッシュ初回描画"],
-        ["snap",   "スナップショット表示"],
-        ["light",  "時間割データ準備完了"],
-        ["full",   "全科目データ読込完了"],
-        ["render", "時間割の実描画完了"],
-        ["dcl",    "DOM解析完了"],
-        ["load",   "ページ読込完了"],
-        ["auth",   "ログイン確定"],
-        ["pull",   "クラウド同期完了"]
-      ];
-      function render(){
-        var el = document.getElementById("boot-diag");
-        if (!el) return;
-        var a = loadAll();
-        if (!a.length || a[0].t !== rec.t) { a = [rec].concat(a); }
-        if (a.length > 5) a.length = 5;
-        var out = [];
-        for (var i = 0; i < a.length; i++){
-          var r = a[i], d = new Date(r.t || 0);
-          out.push((d.getMonth() + 1) + "/" + d.getDate() + " " +
-            ("0" + d.getHours()).slice(-2) + ":" + ("0" + d.getMinutes()).slice(-2) + ":" + ("0" + d.getSeconds()).slice(-2) +
-            " の起動" + (i === 0 ? "（今回）" : "") +
-            "｜スナップショット " + (r.snap == null ? "?" : (r.snap ? "あり" : "なし")) +
-            "｜ログイン " + (r.auth == null ? "?" : (r.auth === "in" ? "済" : "なし")));
-          for (var j = 0; j < LABELS.length; j++){
-            var k = LABELS[j][0];
-            if (k === "snap" && r.snap === false) { out.push("　" + LABELS[j][1] + ": —（なし）"); continue; }
-            out.push("　" + LABELS[j][1] + ": " + fmt(r.s[k]));
-          }
-          if (i < a.length - 1) out.push("");
-        }
-        el.textContent = out.join("\n");
-      }
       window.__bootMark = function(name){
         try {
           if (stages[name] != null) return;
           stages[name] = Math.round(performance.now());
-          save(); render();
+          save();
         } catch (e) {}
       };
       window.__bootMeta = function(k, v){
-        try { rec[k] = v; save(); render(); } catch (e) {}
+        try { rec[k] = v; save(); } catch (e) {}
       };
-      window.__bootDiagRender = render;
       document.addEventListener("DOMContentLoaded", function(){
-        window.__bootMark("dcl"); render();
-        try {
-          var vm = document.getElementById("view-me");
-          if (vm && window.MutationObserver){
-            new MutationObserver(function(){ if (vm.classList.contains("on")) render(); })
-              .observe(vm, { attributes: true, attributeFilter: ["class"] });
-          }
-        } catch (e) {}
+        window.__bootMark("dcl");
       });
-      window.addEventListener("load", function(){ window.__bootMark("load"); render(); });
+      window.addEventListener("load", function(){ window.__bootMark("load"); });
       window.addEventListener("pagehide", function(){ save(); });
       save();
       window.__bootMark("head");
@@ -6928,11 +6884,6 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
             <div class="set-glabel">サポート</div>
             <div class="set-group">
               <button type="button" class="set-row" id="me-feedback-open"><span class="set-lb">運営への連絡・要望</span><span class="set-chev">›</span></button>
-            </div>
-            <div class="set-glabel">起動診断</div>
-            <div class="set-group" style="padding:12px 16px">
-              <div id="boot-diag" style="font-size:12px;line-height:1.8;white-space:pre-wrap;word-break:break-all">まだ記録がありません。</div>
-              <p class="src-note" style="margin-top:8px">起動の各段階にかかった時間です（ページ読み込み開始からのミリ秒）。アイコンをタップしてから読み込みが始まるまでの時間は含まれません。直近5回分を表示します。</p>
             </div>
             <div class="set-glabel">大学</div>
             <div class="set-group">
