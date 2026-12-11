@@ -3691,15 +3691,15 @@ html[data-appearance="light"] .pd-act-del{ background:#fbe0e4; color:#93303f; }
 .tk2-title{ font-size:27px; font-weight:800; margin:0; color:var(--app-ink); letter-spacing:.01em; }
 .tk2-count{ font-size:13px; color:var(--app-sub); }
 .tk2-count b{ color:var(--app-ink); font-size:15px; font-weight:800; }
-.tk2-month{ font-size:12.5px; font-weight:700; color:var(--app-sub); margin:16px 2px 6px; letter-spacing:.04em; }
-.tk2-group{ display:flex; gap:10px; margin:0 0 14px; }
+.tk2-month{ font-size:12.5px; font-weight:700; color:var(--app-sub); margin:18px 2px 6px; letter-spacing:.04em; }
+.tk2-group{ display:flex; gap:10px; margin:0 0 16px; }
 .tk2-rail{ flex:0 0 44px; text-align:center; padding-top:14px; }
 .tk2-day{ display:block; font-size:24px; font-weight:800; line-height:1.15; color:var(--app-ink); }
 .tk2-wd{ display:block; font-size:12px; color:var(--app-sub); margin-top:2px; }
 .tk2-rail.today .tk2-day{ color:var(--claret); }
 .tk2-rail.today .tk2-wd{ color:var(--claret); font-weight:700; }
 .tk2-card{ flex:1 1 auto; min-width:0; background:var(--app-card); border:1px solid var(--app-line); border-radius:18px; overflow:hidden; }
-#task-list .task-row.tk2-row{ background:transparent; border:0; border-radius:0; box-shadow:none; margin:0; padding:14px; display:flex; align-items:center; gap:12px; flex-wrap:nowrap; }
+#task-list .task-row.tk2-row{ background:transparent; border:0; border-radius:0; box-shadow:none; margin:0; padding:14px; display:flex; align-items:flex-start; gap:12px; flex-wrap:nowrap; }
 #task-list .tk2-expired .task-row.tk2-row{ flex-wrap:wrap; }
 #task-list .tk2-card .task-row.tk2-row + .task-row.tk2-row{ border-top:1px solid var(--app-line); }
 .tk2-main{ display:flex; align-items:flex-start; justify-content:space-between; gap:12px; }
@@ -3710,10 +3710,10 @@ html[data-appearance="light"] .pd-act-del{ background:#fbe0e4; color:#93303f; }
 .tk2-orig{ display:block; font-size:12px; color:#c22f47; margin-top:2px; }
 .tk2-meta{ flex:0 0 auto; text-align:right; display:block; padding-top:2px; }
 .tk2-time{ display:block; font-size:14px; font-weight:700; line-height:1.4; color:var(--app-sub); font-variant-numeric:tabular-nums; white-space:nowrap; }
-.tk2-meta .task-remain{ display:block; margin-top:3px; font-size:12.5px; line-height:1.4; color:var(--app-sub); font-variant-numeric:tabular-nums; white-space:nowrap; }
+.tk2-meta .task-remain{ display:block; margin-top:3px; font-size:13px; font-weight:900; line-height:1.4; color:var(--app-sub); font-variant-numeric:tabular-nums; white-space:nowrap; }
 .tk2-meta .task-remain.soon{ color:var(--claret); }
 .tk2-meta .task-remain.over{ color:#c22f47; }
-#task-list .task-check.tk2-check{ width:27px; height:27px; min-height:27px; border-width:1.5px; border-color:#C8C2B8; font-size:14px; color:#fff; }
+#task-list .task-check.tk2-check{ width:27px; height:27px; min-height:27px; margin-top:2px; border-width:1.5px; border-color:#C8C2B8; font-size:14px; color:#fff; }
 #task-list .task-check.tk2-check.done{ background:var(--claret); border-color:var(--claret); }
 #task-list .task-row.is-done{ background:transparent; color:inherit; }
 #task-list .task-row.is-done .tk2-name{ text-decoration:line-through; color:var(--app-sub); }
@@ -5254,6 +5254,7 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
               .ical-help-toggle .chev{ display:inline-block; transition:transform .18s; }
               .ical-help-toggle[aria-expanded="true"] .chev{ transform:rotate(90deg); }
               .ical-card.linked .ical-desc, .ical-card.linked .ical-open, .ical-card.linked .ical-row{ display:none; }
+              .ical-card.linked{ margin:16px 0 14px; }
               .ical-card.linked .ical-actions{ margin-top:8px; }
               .ical-card.linked .ical-actions .ical-btn{ padding:8px 12px; font-size:12.5px; }
               .tk2-ical-badge{ display:inline-block; font-size:10px; font-weight:800; color:#fff; background:var(--task); border-radius:6px; padding:2px 6px; margin-left:6px; vertical-align:2px; }
@@ -5268,7 +5269,6 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
               </div>
               <p class="ical-status" id="ical-status" role="status"></p>
               <div class="ical-actions" id="ical-actions" hidden>
-                <button type="button" class="ical-btn sub" id="ical-refresh">今すぐ更新</button>
                 <button type="button" class="ical-btn sub" id="ical-remove">連携を解除</button>
               </div>
               <button type="button" class="ical-help-toggle" id="ical-help-toggle" aria-expanded="false">やり方・注意を見る<span class="chev" aria-hidden="true">›</span></button>
@@ -5283,9 +5283,9 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
               </div>
             </div>
             <style id="remind-all-style">
-              .remind-all-card{ background:var(--app-card); border:1px solid var(--app-line); border-radius:18px; padding:12px 14px; margin:0 0 14px; }
+              .remind-all-card{ background:var(--app-card); border:1px solid var(--app-line); border-radius:14px; padding:9px 12px; margin:0 0 10px; }
               .remind-all-row{ display:flex; align-items:center; justify-content:space-between; gap:10px; }
-              .remind-all-lb{ font-size:13.5px; font-weight:800; color:var(--app-ink); }
+              .remind-all-lb{ font-size:13px; font-weight:800; color:var(--app-ink); }
               .remind-all-note{ font-size:11.5px; line-height:1.7; color:var(--app-sub); margin:8px 0 0; }
               .remind-all-note:empty{ display:none; }
             </style>
@@ -12085,12 +12085,16 @@ var rows = items.map(function(it){
         } catch (e) { return null; }
       }
       var taskNotifSyncBusy = false;
+      var taskNotifSyncPending = false; /* master49: busy中の同期要求を捨てず、完了後に1回再実行する */
       function syncTaskNotifs(){
         var plugin = nativeNotifPlugin();
         if (!plugin) return; /* Web ではタイマー経路が担当するのでここでは何もしない */
-        if (taskNotifSyncBusy) return;
+        if (taskNotifSyncBusy){ taskNotifSyncPending = true; return; }
         taskNotifSyncBusy = true;
-        var finish = function(){ taskNotifSyncBusy = false; };
+        var finish = function(){
+          taskNotifSyncBusy = false;
+          if (taskNotifSyncPending){ taskNotifSyncPending = false; syncTaskNotifs(); }
+        };
         try {
           plugin.checkPermissions().then(function(st){
             if (!st || st.display !== "granted"){ finish(); return; }
@@ -19020,7 +19024,7 @@ var rows = items.map(function(it){
          （課題フォーム保存側の処理）。連携課題を削除しても Moodle 側に
          残っていれば次の更新で戻るので、完了はチェックで行う。 */
       var ICAL_KEY = "aoyama-mikata-ical-v1";
-      var ICAL_AUTO_MS = 3 * 3600000; /* 自動更新の最小間隔（手動更新は対象外。master32で上智 #369 に整合） */
+      var ICAL_AUTO_MS = 60 * 1000; /* master49: 自動更新の最小間隔は60秒（課題タブを開くたびに更新する代わりの連打防止。旧3時間ゲートは廃止） */
       var icalBusy = false;
       /* 保存キーはアカウント別（ICAL_KEY::uid）。未ログイン時は単一キー。
          旧版の単一キーからの移行は起動時の tt-snapshot-paint が一度だけ行う
@@ -19203,9 +19207,24 @@ function icalSetStatus(msg, isErr){
         var act = document.getElementById("ical-actions");
         var card = document.getElementById("ical-card");
         /* 連携済みのときはカードを .linked にして、設定用UIを畳み、
-           タイトルと更新・解除だけを小さく出す（master32・表示のみ。
+           タイトルと解除だけを小さく出す（master32・表示のみ。
            master47 で連携状態の表示文は削除） */
         if (card) card.classList.toggle("linked", !!s.url);
+        /* master49: カードの位置も連携状態に追従させる。連携済みは
+           課題タブの最下部（課題一覧と履歴ボタンの後）へ、未連携は
+           設定の入口として最上部（リマインドカードの前）へ。
+           DOM ノードの移動なのでリスナー・入力値・折りたたみ状態は
+           そのまま付いてくる。連携/解除のたびに icalRender が呼ばれ
+           るので、リロードなしで即座に移動する。 */
+        var vt49 = document.getElementById("view-task");
+        var rc49 = document.getElementById("remind-all-card");
+        if (card && vt49){
+          if (s.url){
+            if (card.parentNode !== vt49 || card !== vt49.lastElementChild) vt49.appendChild(card);
+          } else if (rc49 && card.nextElementSibling !== rc49){
+            vt49.insertBefore(card, rc49);
+          }
+        }
         if (inp && document.activeElement !== inp) inp.value = s.url || "";
         if (act) act.hidden = !s.url;
       }
@@ -19240,16 +19259,17 @@ function icalSetStatus(msg, isErr){
           if (manual) icalSetStatus("取得できませんでした。URLが正しいか（MoodleでURLを再発行すると古いURLは使えなくなります）、ネットワーク接続を確認してください。Web版ではブラウザの制限で取得できない場合があります。その場合はアプリ版でお試しください。", true);
         });
       }
-      /* 自動更新：起動5秒後と課題タブ表示時に呼ばれる。前回の試行（成功・
-         失敗とも）から ICAL_AUTO_MS（3時間）以上経っていなければ何もしない。
-         自動更新はメッセージを一切出さない（失敗しても静かに諦める）。
-         手動の「今すぐ更新」はこの関数を通らず、従来どおり表示する。 */
+      /* 自動更新（master49）：課題タブを開くたび＋起動5秒後に呼ばれる。
+         前回の試行（成功・失敗とも）から60秒以内なら連打防止で何も
+         しない。成功は無言（master47）。エラーは最小限表示する——
+         手動更新ボタンを廃止したので、ここで出さないとエラーが
+         一切見えなくなるため icalRefresh(true) で呼ぶ。 */
       function icalAutoRefresh(){
         var s = icalLoad();
         if (!s.url || icalBusy) return;
         var lastTry = Math.max(s.fetchedAt || 0, s.attempt || 0);
         if (Date.now() - lastTry <= ICAL_AUTO_MS) return;
-        icalRefresh(false);
+        icalRefresh(true);
       }
       function icalInit(){
         icalReconcile();
@@ -19269,8 +19289,7 @@ function icalSetStatus(msg, isErr){
           icalRender();
           icalRefresh(true);
         });
-        var rf = document.getElementById("ical-refresh");
-        if (rf) rf.addEventListener("click", function(){ icalRefresh(true); });
+        /* master49: 「今すぐ更新」ボタンは廃止（タブを開くたびに自動更新） */
         var rm = document.getElementById("ical-remove");
         if (rm) rm.addEventListener("click", function(){
           var st = icalLoad(); st.url = ""; st.events = []; st.fetchedAt = 0; st.attempt = 0; icalStore(st);
@@ -19296,10 +19315,10 @@ function icalSetStatus(msg, isErr){
         var vt = document.getElementById("view-task");
         if (vt && window.MutationObserver){
           new MutationObserver(function(){
-            if (vt.classList.contains("on")){ icalReconcile(); syncTaskNotifs(); renderTasks(); icalAutoRefresh(); }
+            if (vt.classList.contains("on")){ icalRender(); icalReconcile(); syncTaskNotifs(); renderTasks(); icalAutoRefresh(); }
           }).observe(vt, { attributes: true, attributeFilter: ["class"] });
         }
-        /* 起動5秒後：URL保存済みで前回の試行から3時間以上なら裏で1回更新する（失敗しても静かに諦める） */
+        /* 起動5秒後：URL保存済みで前回の試行から60秒以上なら裏で1回更新する（master49、タブ表示時と同じガード） */
         setTimeout(function(){ icalAutoRefresh(); }, 5000);
       }
       icalInit();
