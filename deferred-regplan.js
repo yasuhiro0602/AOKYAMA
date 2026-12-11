@@ -9937,15 +9937,23 @@ var __rgLightById = null;
 var RG_CAT_FILTERS = [["すべて","すべて"],["req","必修"],["semi","選択必修"],["elec","選択"],["free","自由"],["common","全学共通"],["ng","履修不可"]];
 function rgCatAvail(){ try { var p = window.__profile || {}; return !!(window.__catData && p.faculty && p.dept && window.__catData[p.faculty + " " + p.dept]); } catch (e) { return false; } }
 function rgCatOf(c){ try { if (!window.__courseCat) return null; if (window.__LIGHT && window.__LIGHT.length && (!__rgLightById || __rgLightSrc !== window.__LIGHT)) { __rgLightById = {}; window.__LIGHT.forEach(function (r) { __rgLightById[r.code] = r; }); __rgLightSrc = window.__LIGHT; } if (!__rgLightById) return null; var rec = __rgLightById[c.id]; return rec ? window.__courseCat(rec) : null; } catch (e) { return null; } }
+/* master44（検索入力の遅延対策）：haystack は候補ごとに1回だけ作って
+   保持し、描画は先頭100件まで＋「もっと見る」で200件ずつ追加する
+   （一致集合は従来と同一、全候補へ到達可能）。 */
+var RG_LIST_CAP = 100, RG_LIST_STEP = 200, rgCandShown = RG_LIST_CAP;
+function rgSearchHay(c){
+if (c.__rgHay !== undefined) return c.__rgHay;
+var hay = (c.name + " " + (c.teacher || "") + " " + c.id + " " + (c.faculty || "") + " " + (c.dept || "")).toLowerCase();
+try { Object.defineProperty(c, "__rgHay", { value: hay, enumerable: false, configurable: true, writable: true }); }
+catch (e) { c.__rgHay = hay; }
+return hay;
+}
 function candVisibleList(){
 var q = rgCandQuery.trim().toLowerCase();
 var out = rgCandBase.filter(function (c) {
 if (rgHideNg && evaluate(c, state).status === "ng") return false;
 if (rgCatFilter !== "すべて") { var cc = rgCatOf(c); if (!cc || cc.key !== rgCatFilter) return false; }
-if (q) {
-var hay = (c.name + " " + (c.teacher || "") + " " + c.id + " " + (c.faculty || "") + " " + (c.dept || "")).toLowerCase();
-if (hay.indexOf(q) < 0) return false;
-}
+if (q && rgSearchHay(c).indexOf(q) < 0) return false;
 return true;
 });
 if (rgCandSort === "name") out.sort(function (a, b) { return a.name.localeCompare(b.name, "ja"); });
@@ -9956,7 +9964,14 @@ return out;
 function candListInner(){
 var list = candVisibleList();
 if (!list.length) return '<p class="rg-none-note">' + (rgCatFilter !== "すべて" ? 'この区分の科目は、このコマにはありません。「すべて」を選ぶと他の区分も見られます。' : '条件に合う科目がありません。検索のことばや「履修不可を隠す」を見直してみてください。') + '</p>';
-return '<p class="rg-cand-count">' + list.length + '件</p>' + list.map(candidateCard).join("");
+var shown = Math.min(rgCandShown, list.length);
+var head = shown < list.length
+? '<p class="rg-cand-count">' + list.length + '件中 ' + shown + '件を表示しています</p>'
+: '<p class="rg-cand-count">' + list.length + '件</p>';
+var more = shown < list.length
+? '<div class="list-more-wrap"><button type="button" class="list-more-btn" data-rg-more="1">もっと見る（残り' + (list.length - shown) + '件）</button></div>'
+: "";
+return head + list.slice(0, shown).map(candidateCard).join("") + more;
 }
 function candZoneHtml(){
 return '<div class="rg-cand-tools">'
@@ -9975,6 +9990,8 @@ return '<div class="rg-cand-tools">'
 function wireCandList(){
 var box = el("rg-cand-list");
 if (!box || !rgCurSlot) return;
+var moreBtn = box.querySelector("[data-rg-more]");
+if (moreBtn) moreBtn.addEventListener("click", function () { rgCandShown += RG_LIST_STEP; refreshCandList(); });
 var day = rgCurSlot.day, period = rgCurSlot.period, key = slotKey(day, period);
 box.querySelectorAll("[data-place]").forEach(function (btn) {
 btn.addEventListener("click", function () {
@@ -9998,17 +10015,20 @@ box.innerHTML = candListInner();
 wireCandList();
 }
 function wireCandTools(){
+rgCandShown = RG_LIST_CAP;
+var __mb0 = document.querySelector("#rg-cand-list [data-rg-more]");
+if (__mb0) __mb0.addEventListener("click", function () { rgCandShown += RG_LIST_STEP; refreshCandList(); });
 var q = el("rg-cand-q");
-if (q) q.addEventListener("input", function () { rgCandQuery = q.value; refreshCandList(); });
+if (q) q.addEventListener("input", function () { rgCandQuery = q.value; rgCandShown = RG_LIST_CAP; if (window.__searchThrottle) window.__searchThrottle("rgcand", refreshCandList); else refreshCandList(); });
 var so = el("rg-cand-sort");
-if (so) so.addEventListener("change", function () { rgCandSort = so.value; refreshCandList(); });
+if (so) so.addEventListener("change", function () { rgCandSort = so.value; rgCandShown = RG_LIST_CAP; refreshCandList(); });
 var chips = el("rg-cat-chips");
-if (chips) chips.querySelectorAll("[data-rgcat]").forEach(function (b) { b.addEventListener("click", function () { rgCatFilter = b.getAttribute("data-rgcat"); chips.querySelectorAll("[data-rgcat]").forEach(function (x) { x.classList.toggle("on", x === b); }); refreshCandList(); }); });
+if (chips) chips.querySelectorAll("[data-rgcat]").forEach(function (b) { b.addEventListener("click", function () { rgCatFilter = b.getAttribute("data-rgcat"); chips.querySelectorAll("[data-rgcat]").forEach(function (x) { x.classList.toggle("on", x === b); }); rgCandShown = RG_LIST_CAP; refreshCandList(); }); });
 var sw = el("rg-cand-hideng");
 if (sw) sw.addEventListener("click", function () {
 rgHideNg = !rgHideNg;
 sw.setAttribute("aria-checked", rgHideNg ? "true" : "false");
-refreshCandList();
+rgCandShown = RG_LIST_CAP; refreshCandList();
 });
 }
 

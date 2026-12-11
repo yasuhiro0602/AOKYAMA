@@ -30,6 +30,15 @@ const config: CapacitorConfig = {
     // iCal 取得はプラグイン API (Capacitor.Plugins.CapacitorHttp.get) を直接
     // 呼ぶためパッチは不要で、CAPHttpPlugin は enabled 設定に関係なく
     // メソッドを登録する (@capacitor/ios 8.6.3 ソースで確認済み)。
+    // master43: ネイティブ起動絵を保持し、Web スプラッシュ絵が描画された
+    // 後で JS 側（index.html の master43-nogreen）が hide() する。
+    // 従来はネイティブ絵→WebView 素地 #194530（真っ緑）→Web 絵→時間割
+    // という緑の区間が見えていた。認証とは無関係。
+    SplashScreen: {
+      launchAutoHide: false,
+      backgroundColor: '#194530',
+      showSpinner: false,
+    },
     FirebaseAuthentication: {
       skipNativeAuth: true,
       providers: ['google.com', 'apple.com'],

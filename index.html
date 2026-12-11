@@ -362,6 +362,10 @@
       .plan li .thisweek{ margin-left:auto; flex:0 0 auto; align-self:center; background:var(--claret); color:#fff;
         font-size:10px; font-weight:900; border-radius:999px; padding:2px 8px; }
       .src-note{ font-size:11.5px; color:var(--app-sub); }
+        /* master44: 検索結果の描画キャップ（件数＋もっと見る） */
+        .list-more-wrap{ text-align:center; margin:2px 0 14px; }
+        .list-more-count{ font-size:11.5px; color:var(--app-sub); margin:0 0 8px; }
+        .list-more-btn{ width:100%; padding:12px; border:1px solid var(--app-line); border-radius:16px; background:var(--app-card); color:var(--app-ink); font:inherit; font-weight:700; cursor:pointer; }
       .src-note a{ color:var(--claret); }
       .edit-row{ display:grid; grid-template-columns:1fr 1fr; gap:10px; margin:4px 0 18px; }
       .edit-row button{ border:0; border-radius:14px; padding:12px; font-weight:800; font-size:14.5px; cursor:pointer; font-family:inherit; }
@@ -3953,7 +3957,45 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
     (function(){
       var el = document.getElementById("app-splash");
       var t0 = Date.now(), gone = false, timer = null;
+      /* master43-nogreen: ネイティブ起動絵（@capacitor/splash-screen,
+         launchAutoHide:false で保持）を、Web スプラッシュ絵がデコード＋
+         描画されるまで外さない。従来はネイティブ絵が消えた直後、Web 絵の
+         デコード前に WebView の素地 #194530 が一瞬見えていた
+         （絵→真っ緑→時間割）。同一構図の Web 絵の上でフェード無しで
+         外すので継ぎ目は見えない。プラグイン不在（Web/旧ビルド）は無言
+         no-op。デコードが返らなくても 1500ms で外し、閉じ込めない。 */
+      var nativeHidden = false;
+      function hideNativeSplash(){
+        if (nativeHidden) return; nativeHidden = true;
+        try {
+          var cap = window.Capacitor;
+          var ss = cap && cap.Plugins && cap.Plugins.SplashScreen;
+          if (ss && ss.hide) {
+            var p = ss.hide({ fadeOutDuration: 0 });
+            if (p && p.catch) p.catch(function(){});
+          }
+        } catch (e) {}
+      }
+      (function(){
+        var img = el ? el.querySelector("img") : null;
+        var done = false;
+        function ready(){
+          if (done) return; done = true;
+          try {
+            requestAnimationFrame(function(){
+              requestAnimationFrame(hideNativeSplash);
+            });
+          } catch (e) { hideNativeSplash(); }
+        }
+        if (img && img.decode) { img.decode().then(ready, ready); }
+        else if (img && !img.complete) {
+          img.addEventListener("load", ready);
+          img.addEventListener("error", ready);
+        } else { ready(); }
+        setTimeout(ready, 1500);
+      })();
       function hide(){
+        hideNativeSplash();
         if (gone) return; gone = true;
         if (timer){ clearTimeout(timer); timer = null; }
         if (!el) return;
@@ -5059,8 +5101,8 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
             }
             document.getElementById('rev-mode-name').addEventListener('click', function(){ setMode('name'); });
             document.getElementById('rev-mode-fac').addEventListener('click', function(){ setMode('fac'); });
-            document.getElementById('rev-in-name').addEventListener('input', applyFilter);
-            document.getElementById('rev-in-teacher').addEventListener('input', applyFilter);
+            document.getElementById('rev-in-name').addEventListener('input', function(){ if (window.__searchThrottle) window.__searchThrottle('rev', applyFilter); else applyFilter(); });
+            document.getElementById('rev-in-teacher').addEventListener('input', function(){ if (window.__searchThrottle) window.__searchThrottle('rev', applyFilter); else applyFilter(); });
             document.getElementById('rev-apply').addEventListener('click', function(){
               discoverLoads();
               applyFilter();
@@ -9232,6 +9274,90 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
         var sc = document.querySelector("#sheet-add .screen");
         if (sc) sc.scrollTop = 0;
       }
+      /* master44（授業検索の入力遅延対策）：従来はキー入力ごとに
+         全科目の haystack を作り直して走査し、一致した全行（空クエリで
+         学期分 4,596 行）を DOM 描画＋行ごとにリスナー登録していたため
+         入力が出力に追いつかなかった。対策は3点：①haystack は科目ごとに
+         1回だけ作って保持する（customTitle が変わったら作り直すので
+         一致集合は従来と同一）②描画は先頭100行まで＋件数表示＋
+         「もっと見る」で200行ずつ追加（全科目へ到達可能）③入力は
+         先行＋末尾スロットル120msで間引く。行クリックは委譲で受ける。 */
+      var __LIST_CAP = 100, __LIST_STEP = 200;
+      function __searchHay(c){
+        var ct = c.customTitle || "";
+        if (c.__hay !== undefined && c.__hayCt === ct) return c.__hay;
+        var hay = (c.title+" "+ct+" "+c.en+" "+c.teacher+" "+c.code+" "+c.fac).toLowerCase();
+        try {
+          Object.defineProperty(c, "__hay", { value: hay, enumerable: false, configurable: true, writable: true });
+          Object.defineProperty(c, "__hayCt", { value: ct, enumerable: false, configurable: true, writable: true });
+        } catch (e) { c.__hay = hay; c.__hayCt = ct; }
+        return hay;
+      }
+      function __schFlag(c){
+        if (c.__sch === undefined){
+          var v = ((c.fac || "").indexOf("スクーリング") >= 0) ? 1 : 0;
+          try { Object.defineProperty(c, "__sch", { value: v, enumerable: false, configurable: true, writable: true }); }
+          catch (e) { c.__sch = v; }
+        }
+        return c.__sch;
+      }
+      var __throttleState = {};
+      window.__searchThrottle = function(key, fn){
+        var st = __throttleState[key] || (__throttleState[key] = { last: 0, timer: 0, fn: null });
+        st.fn = fn;
+        var now = Date.now();
+        var wait = 120 - (now - st.last);
+        if (wait <= 0){
+          st.last = now;
+          if (st.timer){ clearTimeout(st.timer); st.timer = 0; }
+          fn();
+        } else if (!st.timer){
+          st.timer = setTimeout(function(){
+            st.timer = 0; st.last = Date.now();
+            if (st.fn) st.fn();
+          }, wait);
+        }
+      };
+      function __listMoreHtml(total, shown){
+        if (shown >= total) return "";
+        return '<div class="list-more-wrap"><p class="list-more-count">' + total + '件中 ' + shown + '件を表示しています</p>' +
+          '<button type="button" class="list-more-btn" data-list-more="1">もっと見る（残り' + (total - shown) + '件）</button></div>';
+      }
+      var __sylCap = { key: null, n: __LIST_CAP };
+      var __addCap = { key: null, n: __LIST_CAP };
+      function __wireSylList(el){
+        if (!el || el.__m44Wired) return;
+        el.__m44Wired = true;
+        el.addEventListener("click", function(e){
+          var t = e.target;
+          var more = t.closest ? t.closest("[data-list-more]") : null;
+          if (more){ __sylCap.n += __LIST_STEP; renderSyl(); return; }
+          var add = t.closest ? t.closest("[data-syl-add]") : null;
+          if (add){ e.stopPropagation(); addFromSyl(add.getAttribute("data-syl-add"), +add.getAttribute("data-day"), +add.getAttribute("data-period")); return; }
+          var row = t.closest ? t.closest("[data-open]") : null;
+          if (row) openCourse(row.getAttribute("data-open"), +row.getAttribute("data-day"), +row.getAttribute("data-period"));
+        });
+        el.addEventListener("keydown", function(e){
+          if (e.key !== "Enter" && e.key !== " ") return;
+          var row = e.target.closest ? e.target.closest("[data-open]") : null;
+          if (!row || e.target !== row) return;
+          e.preventDefault();
+          openCourse(row.getAttribute("data-open"), +row.getAttribute("data-day"), +row.getAttribute("data-period"));
+        });
+      }
+      function __wireAddList(el){
+        if (!el || el.__m44Wired) return;
+        el.__m44Wired = true;
+        el.addEventListener("click", function(e){
+          var t = e.target;
+          var more = t.closest ? t.closest("[data-list-more]") : null;
+          if (more){ __addCap.n += __LIST_STEP; renderAddList(); return; }
+          var plus = t.closest ? t.closest("[data-add-plus]") : null;
+          if (plus){ e.stopPropagation(); placeCourse(plus.getAttribute("data-add-plus")); return; }
+          var row = t.closest ? t.closest("[data-add-open]") : null;
+          if (row) openCourse(row.getAttribute("data-add-open"), +row.getAttribute("data-day"), +row.getAttribute("data-period"));
+        });
+      }
       function renderAddList(){
         var box = document.getElementById("add-list");
         if (!box || !addSlot) return;
@@ -9255,10 +9381,13 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
           cands = cands.filter(function(c){ if (seenCd[c.code]) return false; seenCd[c.code] = true; return true; });
         }
         var list = cands.filter(function(c){
-          var hay = (c.title+" "+(c.customTitle||"")+" "+c.en+" "+c.teacher+" "+c.code+" "+c.fac).toLowerCase();
-          return !q || hay.indexOf(q) >= 0;
+          return !q || __searchHay(c).indexOf(q) >= 0;
         });
-        box.innerHTML = list.length ? list.map(function(c){
+        var __capKey = q + "|" + addCatFilter + "|" + addSlot.day + "|" + addSlot.period + "|" + TT_TERM;
+        if (__addCap.key !== __capKey){ __addCap.key = __capKey; __addCap.n = __LIST_CAP; }
+        var __shown = Math.min(__addCap.n, list.length);
+        __wireAddList(box);
+        box.innerHTML = list.length ? list.slice(0, __shown).map(function(c){
           var fit = (c.day === addSlot.day && c.period === addSlot.period);
           return '<div class="syl-item syl-card" data-add-open="'+c.code+'" data-day="'+c.day+'" data-period="'+c.period+'" role="button" tabindex="0"><span class="syl-main"><span class="t"><span aria-hidden="true" style="display:inline-block;width:11px;height:11px;border-radius:4px;background:'+c.color+';box-shadow:inset 0 0 0 1px rgba(0,0,0,.18);margin-right:7px;vertical-align:0"></span>'+esc(dispTitle(c))+(window.__catChip?window.__catChip(c):'')+'</span>' +
             '<span class="m">' + (c.odVirtual ? '<span>オンデマンド（曜日・時限なし）</span>' : '<span>元の曜限：'+slotText(c)+'</span>') + '<span>'+esc(c.room)+'</span><span>'+esc(c.teacher.split("（")[0])+'</span><span>'+c.credits+'単位</span>' +
@@ -9266,13 +9395,7 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
             (c.lottery ? '<span class="badge b-lot">抽選</span>' : "") +
             (c.odVirtual ? '<span class="badge b-od">オンデマンド</span>' : "") +
             '</span></span><button type="button" class="syl-add" data-add-plus="'+c.code+'" aria-label="時間割に追加"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div>';
-        }).join("") : (addCatFilter !== "すべて" ? '<p class="src-note">この区分の科目は、このコマにはありません。上の「すべて」を選ぶと、他の区分も見られます。</p>' : (q ? '<p class="src-note">検索した言葉に合う科目は、このコマにはありません。</p>' : '<p class="src-note">このコマに追加できる科目はありません。</p>'));
-        box.querySelectorAll("[data-add-open]").forEach(function(el){
-          el.addEventListener("click", function(){ openCourse(el.getAttribute("data-add-open"), +el.getAttribute("data-day"), +el.getAttribute("data-period")); });
-        });
-        box.querySelectorAll("[data-add-plus]").forEach(function(el){
-          el.addEventListener("click", function(e){ e.stopPropagation(); placeCourse(el.getAttribute("data-add-plus")); });
-        });
+        }).join("") + __listMoreHtml(list.length, __shown) : (addCatFilter !== "すべて" ? '<p class="src-note">この区分の科目は、このコマにはありません。上の「すべて」を選ぶと、他の区分も見られます。</p>' : (q ? '<p class="src-note">検索した言葉に合う科目は、このコマにはありません。</p>' : '<p class="src-note">このコマに追加できる科目はありません。</p>'));
       }
       function placeCourse(code){
         var c = null;
@@ -10633,13 +10756,18 @@ var rows = items.map(function(it){
         if (__av !== __catFilterAvail){ __catFilterAvail = __av; renderCatFilter(); }
         var q = (document.getElementById("syl-q").value || "").toLowerCase();
         var list = COURSES.filter(function(c){
-          var okF = facFilter==="すべて" || c.fac.indexOf(facFilter)===0;
-          var okC = catFilter==="すべて" || (window.__courseCat && (window.__courseCat(c) || {}).key === catFilter);
-          var hay = (c.title+" "+(c.customTitle||"")+" "+c.en+" "+c.teacher+" "+c.code+" "+c.fac).toLowerCase();
-          return okF && okC && !c.odVirtual && c.term === TT_TERM && (!q || hay.indexOf(q)>=0);
+          if (c.odVirtual || c.term !== TT_TERM) return false;
+          if (facFilter !== "すべて" && c.fac.indexOf(facFilter) !== 0) return false;
+          if (catFilter !== "すべて" && !(window.__courseCat && (window.__courseCat(c) || {}).key === catFilter)) return false;
+          return !q || __searchHay(c).indexOf(q) >= 0;
         });
-        list.sort(function(a, b){ return ((a.fac || "").indexOf("スクーリング") >= 0 ? 1 : 0) - ((b.fac || "").indexOf("スクーリング") >= 0 ? 1 : 0); }); /*AOYAMA-MOCK-SCHOOLING-LAST*/
-        document.getElementById("syl-list").innerHTML = list.length ? list.map(function(c){
+        list.sort(function(a, b){ return __schFlag(a) - __schFlag(b); }); /*AOYAMA-MOCK-SCHOOLING-LAST*/
+        var __capKey = q + "|" + facFilter + "|" + catFilter + "|" + TT_TERM;
+        if (__sylCap.key !== __capKey){ __sylCap.key = __capKey; __sylCap.n = __LIST_CAP; }
+        var __shown = Math.min(__sylCap.n, list.length);
+        var __listEl = document.getElementById("syl-list");
+        __wireSylList(__listEl);
+        __listEl.innerHTML = list.length ? list.slice(0, __shown).map(function(c){
           var added = coursePlaced(c.code);
           var addBtn = added
             ? '<button type="button" class="syl-add is-added" data-syl-add="'+c.code+'" data-day="'+c.day+'" data-period="'+c.period+'" aria-label="'+esc(dispTitle(c))+'は時間割に追加済みです"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 12.5l5 5L19.5 7"/></svg></button>'
@@ -10650,17 +10778,7 @@ var rows = items.map(function(it){
             (isOnDemandRec(c)?'<span class="badge b-od">オンデマンド</span>':"") +
             (added?'<span class="badge b-lot">時間割に追加済み</span>':"") +
             '</span></span>' + addBtn + '</div>';
-        }).join("") : '<p class="src-note">該当する科目がありません。</p>';
-        document.querySelectorAll("#syl-list [data-open]").forEach(function(el){
-          el.addEventListener("click", function(){ openCourse(el.getAttribute("data-open"), +el.getAttribute("data-day"), +el.getAttribute("data-period")); });
-          el.addEventListener("keydown", function(e){
-            if (e.target !== el) return;
-            if (e.key === "Enter" || e.key === " "){ e.preventDefault(); openCourse(el.getAttribute("data-open"), +el.getAttribute("data-day"), +el.getAttribute("data-period")); }
-          });
-        });
-        document.querySelectorAll("#syl-list [data-syl-add]").forEach(function(el){
-          el.addEventListener("click", function(e){ e.stopPropagation(); addFromSyl(el.getAttribute("data-syl-add"), +el.getAttribute("data-day"), +el.getAttribute("data-period")); });
-        });
+        }).join("") + __listMoreHtml(list.length, __shown) : '<p class="src-note">該当する科目がありません。</p>';
       }
 
       /* ---------- timeline ---------- */
@@ -15928,9 +16046,9 @@ var rows = items.map(function(it){
       document.getElementById("cal-mejiro").addEventListener("click", function(){ setCalCampus(true); });
       var calIchigayaBtn = document.getElementById("cal-ichigaya");
       if (calIchigayaBtn) calIchigayaBtn.addEventListener("click", function(){ setCalCampus(false); });
-      document.getElementById("syl-q").addEventListener("input", renderSyl);
+      document.getElementById("syl-q").addEventListener("input", function(){ window.__searchThrottle("syl", renderSyl); });
       var addQ = document.getElementById("add-q");
-      if (addQ) addQ.addEventListener("input", renderAddList);
+      if (addQ) addQ.addEventListener("input", function(){ window.__searchThrottle("add", renderAddList); });
       initGeo();
 
       /* ===== secretary patch: full local persistence (2026-11-23) ===== */
@@ -16048,6 +16166,11 @@ var rows = items.map(function(it){
             if (mv && mv.classList.contains("on")) renderRoomCands();
           } catch (e) {}
           __lightCacheWrite();
+          try {
+            var __prebuildHay = function(){ for (var hi = 0; hi < COURSES.length; hi++) __searchHay(COURSES[hi]); };
+            if (window.requestIdleCallback) window.requestIdleCallback(__prebuildHay, { timeout: 2000 });
+            else setTimeout(__prebuildHay, 500);
+          } catch (e) {}
         } catch (e) {}
       };
 
