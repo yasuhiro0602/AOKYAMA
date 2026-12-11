@@ -44,6 +44,14 @@ for f in "$APP_DIR"/courses-rich-*.js "$APP_DIR"/courses-rich-*.json; do
   fi
 done
 
+#   - deferred-regplan.js / deferred-i18n.js ARE copied (master42):
+#     index.html loads them dynamically after first paint (bridges);
+#     without them the native app cannot open 履修登録 or switch
+#     languages (404 on file://). sw.js / manifest.webmanifest stay
+#     excluded (not used inside Capacitor).
+cp "$APP_DIR/deferred-regplan.js" "$WWW_DIR/deferred-regplan.js"
+cp "$APP_DIR/deferred-i18n.js" "$WWW_DIR/deferred-i18n.js"
+
 if [ -f "$APP_DIR/plan-meta.js" ]; then
   cp "$APP_DIR/plan-meta.js" "$WWW_DIR/plan-meta.js"
 else
