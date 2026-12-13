@@ -1,0 +1,10 @@
+/* 青学生のミカタ — 日本語ローカライズ (master54)
+   権限ダイアログ（位置情報・カメラ・通知）を日本語で表示するため。 */
+
+"CFBundleDisplayName" = "青学生のミカタ";
+
+"NSLocationWhenInUseUsageDescription" = "キャンパスマップで現在地を表示し、授業の出席記録をサポートするため、キャンパス内にいるかの判定に位置情報を使います。";
+
+"NSLocationAlwaysAndWhenInUseUsageDescription" = "アプリを閉じている間も、キャンパスに着いたタイミングで出席記録をサポートするために位置情報を使います。位置情報がサーバーに送られたり、保存されたりすることはありません。";
+
+"NSCameraUsageDescription" = "友だち追加で相手のQRコードを読み取るためにカメラを使用します。";

@@ -43,7 +43,8 @@ public class CampusFencePlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
         CAPPluginMethod(name: "unregisterFences", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "getPendingFixes", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "getAuthorizationStatus", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "requestCurrentFix", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "requestCurrentFix", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "requestAlwaysUpgrade", returnType: CAPPluginReturnPromise)
     ]
 
     private let defaultsRegionsKey = "campusFence.regions.v1"
@@ -145,6 +146,24 @@ public class CampusFencePlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
             let fixes = self.pendingFixes
             self.pendingFixes.removeAll()
             call.resolve(["fixes": fixes])
+        }
+    }
+
+    /// Always-upgrade re-request (master54): JS calls this ONLY after
+    /// showing an in-app explanation and the user tapping to proceed
+    /// (iOS shows the upgrade prompt once). No-op unless the current
+    /// status is authorizedWhenInUse; never fires at launch.
+    @objc func requestAlwaysUpgrade(_ call: CAPPluginCall) {
+        DispatchQueue.main.async { [weak self] in
+            guard let self = self else { return call.resolve(["status": "unknown", "requested": false]) }
+            self.ensureManager()
+            let status = self.manager.authorizationStatus
+            var requested = false
+            if status == .authorizedWhenInUse {
+                self.manager.requestAlwaysAuthorization()
+                requested = true
+            }
+            call.resolve(["status": Self.authString(status), "requested": requested])
         }
     }
 
