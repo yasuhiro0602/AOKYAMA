@@ -65,9 +65,27 @@ import UIKit
 /// Aoyama's JS-facing contract is unchanged: same plugin methods,
 /// `requestCurrentFix` still rejects with DENIED / BUSY /
 /// UNAVAILABLE, `checkCurrentPresence` still re-asks requestState at
-/// launch, and all pre-master61 UserDefaults keys keep their values
-/// (the CLMonitor keeps its existing name "mikata-campus-fence", so
-/// its on-device records carry over).
+/// launch, and all pre-master61 UserDefaults keys keep their values.
+///
+/// master62 (2026-12-14, launch-crash narrowing): master61's build
+/// still crashed on the user's device at launch, immediately after
+/// the splash illustration. The launch-crash audit's top suspects
+/// (background-wake watchdog load, CLMonitor bridge races, stale
+/// persisted-state handling) all root in the CLMonitor state the
+/// master56–61 builds persisted on device, so master62 changes
+/// exactly two things and nothing else:
+/// - The helper's CLMonitor gets a FRESH name
+///   ("aoyamaCampusFenceMonitor", Sophia's naming convention). The
+///   pre-master62 monitor and its four persisted conditions are
+///   never opened again — there are no condition-removal calls
+///   anywhere; the old state is simply abandoned in place.
+/// - Monitor creation is single-flight: one in-flight creation Task
+///   that every caller awaits, and fetchLastState never creates a
+///   monitor (it answers "unknown" when start() has not run, and
+///   awaits start()'s in-flight creation otherwise). The first
+///   record the fresh monitor ever reports only establishes the
+///   reconcile baseline (see fetchLastState), so the switch itself
+///   cannot produce a phantom entry/exit judgement.
 @objc(CampusFencePlugin)
 public class CampusFencePlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDelegate {
     public let identifier = "CampusFencePlugin"
@@ -153,9 +171,11 @@ public class CampusFencePlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
     /// and never calls an @available method from inside a closure.
     private var monitorHelperHolder: Any?
     private var monitorActive = false
-    /// The existing on-device CLMonitor identity (master56–59 used
-    /// this name); kept so its conditions/records carry over.
-    private let monitorName = "mikata-campus-fence"
+    /// The CLMonitor identity (master62): a fresh name that has
+    /// never existed on any device. The pre-master62 monitor (whose
+    /// four persisted conditions the master56–61 builds registered)
+    /// is never opened again; its state stays abandoned on device.
+    private let monitorName = "aoyamaCampusFenceMonitor"
     private let monitorConditionId = "campus-center"
 
     /// Last known transition per identifier (master59), persisted so
@@ -878,6 +898,11 @@ final class CampusMonitorHelper {
     private let name: String
     private let conditionId: String
     private var monitor: CLMonitor?
+    /// The single in-flight monitor creation (master62). Every
+    /// caller that needs the monitor awaits this one Task, so
+    /// concurrent start() / fetchLastState() calls can never create
+    /// two CLMonitor instances racing on the `monitor` property.
+    private var creationTask: Task<CLMonitor, Never>?
     private var eventsTask: Task<Void, Never>?
     /// CLServiceSession (iOS 18+), boxed as Any so this iOS 17 class
     /// needs no iOS 18-annotated stored property.
@@ -890,9 +915,8 @@ final class CampusMonitorHelper {
 
     /// Creates the monitor (once), registers the condition if
     /// needed, and starts consuming the events stream. Safe to call
-    /// repeatedly. Also removes conditions left under this monitor
-    /// name by Aoyama master56–60 (which registered every fence);
-    /// the aligned shape monitors the campus-center condition only.
+    /// repeatedly. The aligned shape monitors the campus-center
+    /// condition only.
     func start(latitude: Double, longitude: Double, radius: Double) {
         if eventsTask != nil { return }
         eventsTask = Task { [weak self] in
@@ -923,21 +947,38 @@ final class CampusMonitorHelper {
         }
     }
 
-    /// Stops consuming events and removes the condition.
+    /// Stops consuming events. The condition is deliberately left
+    /// registered (master62: no condition-removal calls anywhere);
+    /// a stopped helper just drops its references, and a later
+    /// start() re-creates the monitor object and re-subscribes.
     func stop() {
         eventsTask?.cancel()
         eventsTask = nil
-        if let monitor = monitor {
-            let id = conditionId
-            Task { await monitor.remove(id) }
-        }
         monitor = nil
+        creationTask = nil
         sessionHolder = nil
     }
+
+    /// UserDefaults key for the reconcile baseline of the master62
+    /// monitor: the first (name|state|timeMs) record ever read from
+    /// it. That first record is the monitor's initial state
+    /// evaluation, not a transition, so it is never reported.
+    private static let baselineDefaultsKey = "campusFence.clmonitorBaseline.v1"
 
     /// Reads the condition's record and reports its lastEvent as
     /// (state, timeMs) on the main queue; ("unknown", 0) when there
     /// is no record yet.
+    ///
+    /// master62: this NEVER creates a monitor. start() is the only
+    /// creator — when a creation is already in flight (the plugin's
+    /// getMonitorState runs startMonitorIfAppropriate first) this
+    /// awaits that one Task and reads its monitor; when no monitor
+    /// exists and none is being created, the answer is "unknown".
+    /// Also, the first record ever read from the fresh master62
+    /// monitor only establishes the baseline (see baselineDefaultsKey)
+    /// and is reported as "unknown": it is the initial state
+    /// evaluation produced by the name switch itself, not an entry
+    /// or exit the user made, so it must never be judged.
     func fetchLastState(latitude: Double, longitude: Double, radius: Double,
                         completion: @escaping (String, Int) -> Void) {
         Task { [weak self] in
@@ -945,7 +986,16 @@ final class CampusMonitorHelper {
                 DispatchQueue.main.async { completion("unknown", 0) }
                 return
             }
-            let monitor = await self.ensureMonitor(latitude: latitude, longitude: longitude, radius: radius)
+            let monitor: CLMonitor
+            if let existing = self.monitor {
+                monitor = existing
+            } else if let inFlight = self.creationTask {
+                monitor = await inFlight.value
+                if self.monitor == nil { self.monitor = monitor }
+            } else {
+                DispatchQueue.main.async { completion("unknown", 0) }
+                return
+            }
             var state = "unknown"
             var timeMs = 0
             if let record = await monitor.record(for: self.conditionId) {
@@ -956,6 +1006,25 @@ final class CampusMonitorHelper {
                 default: state = "unknown"
                 }
                 timeMs = Int(ev.date.timeIntervalSince1970 * 1000)
+                if state != "unknown" {
+                    // Baseline guard (master62): the first record
+                    // read from this monitor is stored and answered
+                    // as "unknown"; the same record read again on a
+                    // later launch stays "unknown". Only a record
+                    // that CHANGES afterwards is a real transition.
+                    let pair = "\(self.name)|\(state)|\(timeMs)"
+                    let defaults = UserDefaults.standard
+                    if let baseline = defaults.string(forKey: Self.baselineDefaultsKey) {
+                        if baseline == pair {
+                            state = "unknown"
+                            timeMs = 0
+                        }
+                    } else {
+                        defaults.set(pair, forKey: Self.baselineDefaultsKey)
+                        state = "unknown"
+                        timeMs = 0
+                    }
+                }
             }
             DispatchQueue.main.async {
                 completion(state, timeMs)
@@ -963,11 +1032,20 @@ final class CampusMonitorHelper {
         }
     }
 
-    /// Returns the process's single monitor, creating it (and the
-    /// condition, and on iOS 18+ an Always service session) if
-    /// needed.
+    /// Returns the process's single monitor. Creation is
+    /// single-flight (master62): the first caller stores ONE
+    /// creation Task — synchronously, before any await — and every
+    /// concurrent caller awaits that same Task, so exactly one
+    /// CLMonitor instance is ever created per process. The creator
+    /// also registers the campus-center condition (and, on iOS 18+,
+    /// an Always service session) before the Task completes.
     private func ensureMonitor(latitude: Double, longitude: Double, radius: Double) async -> CLMonitor {
         if let existing = monitor { return existing }
+        if let inFlight = creationTask {
+            let created = await inFlight.value
+            if monitor == nil { monitor = created }
+            return created
+        }
         if #available(iOS 18.0, *) {
             // Background event delivery on iOS 18+ expects the app to
             // hold a service session for Always access.
@@ -975,21 +1053,23 @@ final class CampusMonitorHelper {
                 sessionHolder = CLServiceSession(authorization: .always)
             }
         }
-        let created = await CLMonitor(name)
+        let name = self.name
+        let conditionId = self.conditionId
+        let task = Task { () -> CLMonitor in
+            let created = await CLMonitor(name)
+            let ids = await created.identifiers
+            if !ids.contains(conditionId) {
+                let condition = CLMonitor.CircularGeographicCondition(
+                    center: CLLocationCoordinate2D(latitude: latitude, longitude: longitude),
+                    radius: radius)
+                await created.add(condition, identifier: conditionId)
+            }
+            return created
+        }
+        creationTask = task
+        let created = await task.value
         monitor = created
-        let ids = await created.identifiers
-        // Aligned shape monitors ONE condition. Remove any other
-        // conditions persisted under this monitor name by Aoyama
-        // master56–60 so their events cannot arrive here.
-        for id in ids where id != conditionId {
-            await created.remove(id)
-        }
-        if !ids.contains(conditionId) {
-            let condition = CLMonitor.CircularGeographicCondition(
-                center: CLLocationCoordinate2D(latitude: latitude, longitude: longitude),
-                radius: radius)
-            await created.add(condition, identifier: conditionId)
-        }
+        creationTask = nil
         return created
     }
 }
