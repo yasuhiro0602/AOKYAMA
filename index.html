@@ -17715,22 +17715,47 @@ var rows = items.map(function(it){
            確認する（読み取り専用）。管理者でなければ読み取りは走らない。 */
         if (admuState.stateCal === undefined){
           if (typeof window.__fbLoadAdminStateCal !== "function"){ admuState.stateCal = null; }
-          else if (!admuState.stateCalRequested && window.__fbAccount && window.__fbAccount.role === "admin"){
-            admuState.stateCalRequested = true;
-            try { window.__fbLoadAdminStateCal(p.uid); } catch (e) { admuState.stateCal = null; }
+          else if (!admuState.stateCalRequested){
+            if (window.__fbAccount && window.__fbAccount.role === "admin"){
+              admuState.stateCalRequested = true;
+              try { window.__fbLoadAdminStateCal(p.uid); } catch (e) { admuState.stateCal = null; }
+            } else {
+              /* master61-admu F1: 描画時点で管理者でない等、ローダーを
+                 起動できない場合は読み込み中表示で固まらせない */
+              admuState.stateCal = null;
+            }
           }
           if (admuState.stateCal === undefined) return '<p class="adm-note">読み込み中…</p>';
         }
         var sc = admuState.stateCal;
         if (sc && (sc.tt || []).length){
+          var nameMissing61 = false;
           var tt = sc.tt.map(function(t){
             var c = (typeof byCode === "function") ? byCode(t.code) : null;
+            if (!t.name && !c) nameMissing61 = true;
             return { code: t.code, name: t.name || (c ? dispTitle(c) : t.code), day: t.day, period: t.period, room: t.room || (c && c.room) || "" };
           });
+          /* master61-admu F2: 起動直後は COURSES が端末キャッシュ分のみで、
+             他ユーザーの科目名がコードのままになることがある。全科目
+             データを読み込み、到着後に科目名で再描画する */
+          if (nameMissing61 && typeof window.__ensureLight === "function" && !window.__lightFull){
+            try {
+              var lightPromise61 = window.__ensureLight();
+              if (lightPromise61 && typeof lightPromise61.then === "function"){
+                lightPromise61.then(function(ok){
+                  if (ok && admuState.targetUid === p.uid && admuState.stateCal){
+                    try { renderAdmuShell(); } catch (e) {}
+                  }
+                });
+              }
+            } catch (e) {}
+          }
           var shim2 = { name: p.displayName || p.username || "", _cal: { tt: tt, ov: sc.ov || [] } };
           return '<p class="adm-note" style="margin-bottom:6px">同期データから表示しています（運営のみ・本人は共有していません）</p>' + friendWeekGridHTML(shim2);
         }
-        var h = '<p class="adm-note">時間割は共有されていません。</p>';
+        /* master61-admu F3: 空状態の文言を場合分けする（共有データが
+           あるのに授業が空の場合と、共有自体が無い場合を区別） */
+        var h = cal ? '<p class="adm-note">共有はオンですが、表示できる授業がまだありません。</p>' : '<p class="adm-note">時間割は共有されていません。</p>';
         if (admuState.stateCalDenied) h += '<div class="adm-hint">同期データから時間割を確認するには、Firestore ルール v9 の公開が必要です。</div>';
         return h;
       }
