@@ -7870,7 +7870,7 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
       function presenceLoad(){
         if (presenceState) return presenceState;
         try { presenceState = JSON.parse(localStorage.getItem(PRESENCE_KEY) || "null"); } catch (e) { presenceState = null; }
-        if (!presenceState || typeof presenceState !== "object") presenceState = { date: "", since: null, leftAt: null, lastOn: null, stays: [] };
+        if (!presenceState || typeof presenceState !== "object") presenceState = { date: "", since: null, leftAt: null, lastOn: null, stays: [], ev: [] };
         return presenceState;
       }
       function presenceSave(){
@@ -7879,7 +7879,7 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
       function presenceForToday(){
         var p = presenceLoad();
         var ds = todayStr();
-        if (p.date !== ds){ p.date = ds; p.since = null; p.leftAt = null; p.lastOn = null; p.stays = []; p.evidence = false; presenceSave(); }
+        if (p.date !== ds){ p.date = ds; p.since = null; p.leftAt = null; p.lastOn = null; p.stays = []; p.evidence = false; p.ev = []; presenceSave(); }
         return p;
       }
       var GEO_CIRCLES = null;
@@ -7906,6 +7906,16 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
         }
         return allOut ? "out" : "unknown";
       }
+      /* master59-absenttrust: 証拠時刻の記録（欠席判定の信頼条件用）。
+         その日に分類できた測位・モニターイベントの時刻を残す。
+         master56 の evidence（真偽値）だけでは「開始時刻以前の
+         証拠か」が分からず、開始後の測位でも欠席を書いてしまった */
+      function presencePushEv(p, t){
+        if (!Array.isArray(p.ev)) p.ev = [];
+        if (p.ev.length && p.ev[p.ev.length - 1] === t) return;
+        p.ev.push(t);
+        if (p.ev.length > 64) p.ev.splice(0, p.ev.length - 64);
+      }
       function notePresenceFix(lat, lon, acc, t){
         if (typeof t !== "number" || !(t > 0)) t = Date.now();
         if (dateStrOf(new Date(t)) !== todayStr()) return; /* 別日の測位は持ち越さない */
@@ -7913,6 +7923,7 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
         if (cls === "unknown") return;
         var p = presenceForToday();
         p.evidence = true; /* master56-attwake: その日、分類済み測位が届いた＝仕組みが動いていた証拠（欠席判定の前提） */
+        presencePushEv(p, t); /* master59-absenttrust: 証拠の時刻も残す（開始時刻以前の証拠だけが欠席判定の根拠になる） */
         if (cls === "in"){
           if (p.leftAt !== null && t > p.leftAt){ p.since = t; p.leftAt = null; } /* 離脱後の新しい滞在 */
           else if (p.leftAt === null && (p.since === null || t < p.since)){ p.since = t; } /* master56-attwake: 同じ滞在のより早い入場証拠（CLMonitor の遡及記録など）が後から届いたら since をその時刻まで早める。離脱証拠より前の測位は閉じた滞在のものなので since には使わない */
@@ -7943,16 +7954,22 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
            いた（入場 <= 開始 < 退出、または退出前で滞在中）ら出席、
            いなかったら欠席。どちらも自動記録する。開始後に着いた
            場合は定義により欠席になる。区間は現在の滞在（退出前
-           なら継続中）と閉じた滞在（stays）の全部を使う */
+           なら継続中）と閉じた滞在（stays）の全部を使う。
+           master59-opencap: 退出が無い（継続中）滞在の有効終端は
+           「最後にキャンパス内と実測できた時刻 + 60分」（かつ現在
+           時刻以下）。それ以上は推測で延ばさない（上智 round55
+           geoJudgeStartTimes の endEff と同じ規則）。実退出のある
+           区間は従来どおり 開始 < 退出 の厳密判定とし、上限で作った
+           終端だけは境界を含む（endEff >= T の対応） */
+        var now = Date.now();
         var intervals = [];
-        if (p.since !== null) intervals.push({ from: p.since, to: (p.leftAt === null ? Infinity : p.leftAt) });
-        if (Array.isArray(p.stays)) for (var sj = 0; sj < p.stays.length; sj++) intervals.push(p.stays[sj]);
-        var insideAtStart = function(S){ for (var sk = 0; sk < intervals.length; sk++){ if (intervals[sk].from <= S && S < intervals[sk].to) return true; } return false; };
+        if (p.since !== null) intervals.push({ from: p.since, to: (p.leftAt === null ? Math.min(now, (p.lastOn || p.since) + 60 * 60000) : p.leftAt), open: (p.leftAt === null) });
+        if (Array.isArray(p.stays)) for (var sj = 0; sj < p.stays.length; sj++) intervals.push({ from: p.stays[sj].from, to: p.stays[sj].to, open: false });
+        var insideAtStart = function(S){ for (var sk = 0; sk < intervals.length; sk++){ var iv = intervals[sk]; if (iv.from <= S && (iv.open ? S <= iv.to : S < iv.to)) return true; } return false; };
         var date = parseDateStr(ds);
         if (!date || !isClassDay(date)) return;
         var dow = (date.getDay() + 6) % 7;
         if (dow > 5) return;
-        var now = Date.now();
         for (var i = 0; i < PERIODS.length; i++){
           var per = PERIODS[i];
           if (per.n === 7) continue;
@@ -7962,7 +7979,144 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
           var E = date.getTime() + per.em * 60000;
           if (now < S) continue; /* 開始時刻が来ていないコマはまだ判定しない */
           if (insideAtStart(S)) tryAutoRecordSession(c, meetingIdxForDate(c, ds), ds); /* 開始時刻にキャンパス内 → 出席 */
-          else if (p.evidence) tryAutoRecordAbsence(c, meetingIdxForDate(c, ds), ds); /* 開始時刻にキャンパス内にいなかった → 欠席。欠席判定は、その日ジャーナルに分類済み測位（in/out）が1件以上ある＝仕組みが動いていた日に限る */
+          else if (absentTrustOK(p, S, E, intervals)) tryAutoRecordAbsence(c, meetingIdxForDate(c, ds), ds); /* master59-absenttrust: 信頼条件を満たすときだけ欠席を書く */
+        }
+      }
+      /* master59-absenttrust: 欠席の自動記録の信頼条件（上智 round55
+         geoAbsentTrustOK + evidenceBeforeT の移植）。欠席は「その
+         時刻にいなかった」ことの断定なので、出席より厳しく見る:
+         - フェンスプラグインがある環境では、許可が「常に許可」の
+           ときだけ（使用中のみ許可では、閉じている間の不在を断定
+           できない）。プラグインが無い環境（Web／Android watcher）
+           では許可種別の概念が無いため、この条件は課さない。
+         - かつ、開始時刻以前のプレゼンス証拠（分類済み測位・
+           モニター退場イベント等の時刻）がその日に存在すること。
+           開始後・終了前の入場（遅刻入場）も、その滞在自体が
+           「開始時刻にはいなかった」証拠になるので根拠に数える。
+         どちらも欠ければ書かない。master56 の「その日に分類済み
+         測位が1件でもあれば書く」より厳しい（開始後の証拠だけで
+         欠席を書いていたのが従来の穴） */
+      function absentTrustOK(p, S, E, intervals){
+        if (campusFencePlugin() && nativeFenceAuth !== "always") return false;
+        var evs = Array.isArray(p.ev) ? p.ev : [];
+        for (var ei = 0; ei < evs.length; ei++){ if (evs[ei] <= S) return true; }
+        for (var li = 0; li < intervals.length; li++){ if (intervals[li].from > S && intervals[li].from <= E) return true; } /* 遅刻入場 */
+        return false;
+      }
+      /* master59-detailgate: 保存プレゼンス／CLMonitor 経由の判定の
+         前に、対象科目の詳細（授業計画）を読み込んでから判定する
+         （上智 round53/55 の processStoredPresence と同じ理由:
+         計画回数ガード meetingsTotal は詳細の plan と plan-meta が
+         揃って初めて正しくなる）。読み込みが終わるまで判定しない
+         が、証拠はジャーナルに残っているので失われない。全て
+         読み込み済みなら同期で即座に done を呼ぶ */
+      function ensureTodayDetails(done){
+        var finished = false;
+        var finish = function(){ if (finished) return; finished = true; if (done) done(); };
+        if (typeof __ensureDetail !== "function" || typeof __detailReady !== "function"){ finish(); return; }
+        var ds = todayStr();
+        var date = parseDateStr(ds);
+        if (!date || !isClassDay(date)){ finish(); return; }
+        var dow = (date.getDay() + 6) % 7;
+        if (dow > 5){ finish(); return; }
+        var now = Date.now();
+        var codes = {};
+        for (var i = 0; i < PERIODS.length; i++){
+          var per = PERIODS[i];
+          if (per.n === 7) continue;
+          if (now < date.getTime() + per.sm * 60000) continue; /* 開始済みのコマだけ */
+          var c = courseAt(dow, per.n);
+          if (c) codes[c.code] = 1;
+        }
+        var need = [];
+        for (var code in codes){
+          if (typeof __CODE_FILE !== "undefined" && __CODE_FILE[code] && !__detailReady(code)) need.push(code);
+        }
+        if (!need.length){ finish(); return; }
+        var pending = need.length;
+        var doneOne = function(){ if (finished) return; if (--pending <= 0) finish(); };
+        need.forEach(function(cd){ try { __ensureDetail(cd, doneOne); } catch (e) { doneOne(); } });
+        setTimeout(finish, 15000); /* 読み込みが固まっても判定はする（上智と同じ上限） */
+      }
+      function judgePresenceWithDetail(){
+        ensureTodayDetails(function(){ judgePresence(); });
+      }
+      /* master59-clmon: CLMonitor（iOS 17+）のイベントをジャーナル
+         へ取り込む。座標が無いイベントなので、入場は滞在の開始
+         証拠として、退場は滞在の終了＋「外にいた」証拠として、
+         測位と同じ意味論で記録する（状態の区別をここで保持する。
+         ネイティブのウォーターマーク方式では退場が通常の測位に
+         化けて、区別が落ちていた） */
+      function noteMonitorEvent(ts, isEntry){
+        if (typeof ts !== "number" || !(ts > 0)) return;
+        if (dateStrOf(new Date(ts)) !== todayStr()) return; /* 別日のイベントは持ち越さない */
+        var p = presenceForToday();
+        presencePushEv(p, ts);
+        if (isEntry){
+          if (p.leftAt !== null && ts > p.leftAt){ p.since = ts; p.leftAt = null; }
+          else if (p.leftAt === null && (p.since === null || ts < p.since)){ p.since = ts; }
+          if (p.lastOn === null || ts > p.lastOn) p.lastOn = ts;
+        } else {
+          if (p.since !== null && ts >= p.since && (p.leftAt === null || ts > p.leftAt)){
+            p.leftAt = ts;
+            if (!Array.isArray(p.stays)) p.stays = [];
+            var dupStay = false;
+            for (var si = 0; si < p.stays.length; si++){ if (p.stays[si].from === p.since && p.stays[si].to === ts) dupStay = true; }
+            if (!dupStay){ p.stays.push({ from: p.since, to: ts }); if (p.stays.length > 8) p.stays.splice(0, p.stays.length - 8); }
+          }
+        }
+        presenceSave();
+        if (!presenceBatchDepth) judgePresence();
+      }
+      /* master59-clmon: CLMonitor の保存レコードとの照合（上智
+         round55 reconcileMonitorState の移植）。アプリ終了中に
+         起きた入場（satisfied）・退場（unsatisfied）を、プラグイン
+         の getMonitorState で読み、状態の区別を保ったまま
+         ジャーナルへ取り込む。照合済みイベント時刻はアカウント別
+         キーに記録し、同じイベントで二重に判定しない。対象科目の
+         詳細を読み込んでから取り込む（途中で落ちてもキー未記録
+         なので、次回起動で再照合できる） */
+      var clmonReconcileDone = false;
+      function reconcileMonitorState(){
+        if (clmonReconcileDone || !geoEnabled) return;
+        var plugin = campusFencePlugin();
+        if (!plugin || typeof plugin.getMonitorState !== "function") return;
+        clmonReconcileDone = true;
+        try {
+          plugin.getMonitorState().then(function(res){
+            if (!res) return;
+            var ts = (typeof res.time === "number") ? res.time : 0;
+            if (!ts) return;
+            if (dateStrOf(new Date(ts)) !== todayStr()) return;
+            if (res.state !== "satisfied" && res.state !== "unsatisfied") return;
+            var isEntry = res.state === "satisfied";
+            var key = "mikata-clmon-reconciled-v1::" + (window.__fsUid || "guest");
+            var seen = 0;
+            try { seen = parseInt(localStorage.getItem(key) || "0", 10) || 0; } catch (e) {}
+            if (ts <= seen) return;
+            ensureTodayDetails(function(){
+              try { localStorage.setItem(key, String(ts)); } catch (e) {}
+              noteMonitorEvent(ts, isEntry);
+              /* 現在のプレゼンス状態も最新化しておく（保存プレゼンス回収） */
+              try { drainPendingFenceFixes(plugin); } catch (e) {}
+            });
+          }, function(){});
+        } catch (e) {}
+      }
+      /* master59-latepass: 保存プレゼンスの遅延再回収（上智 round54b
+         presenceLateRetries の移植）。登録時の requestState 測位は
+         起動直後の回収より後にバッファされうるうえ、バッファが
+         空でも測位自体が遅れて届くことがある。証拠がまだ無い間は
+         6秒→10秒→10秒の間隔で最大3回、ドレイン＋再判定を繰り返す
+         （master58 の6秒1回だけでは届かなかったケースの回収） */
+      var presenceLateRetries = 0;
+      function presenceLatePass(plugin){
+        try { drainPendingFenceFixes(plugin); judgePresence(); } catch (e) {}
+        var p = presenceLoad();
+        var has = !!(p && p.date === todayStr() && (p.evidence || (Array.isArray(p.ev) && p.ev.length)));
+        if (!has && presenceLateRetries < 3){
+          presenceLateRetries++;
+          setTimeout(function(){ presenceLatePass(plugin); }, 10000);
         }
       }
       window.__presenceJudge = function(){ try { judgePresence(); } catch (e) {} };
@@ -8094,7 +8248,7 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
             presenceBatchDepth++;
             try { for (var i = 0; i < fixes.length; i++) handleFenceFix(fixes[i]); }
             finally { presenceBatchDepth--; }
-            judgePresence();
+            judgePresenceWithDetail(); /* master59-detailgate: 保存プレゼンス経路は詳細（計画回数）を読んでから判定する */
           }, function(){});
         } catch (e) {}
       }
@@ -8128,7 +8282,7 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
         if (!plugin) return;
         if (!geoEnabled) return;
         attachFenceListener(plugin);
-        if (nativeFenceStarted || nativeGeoStarting) return;
+        if (nativeFenceStarted || nativeGeoStarting){ reconcileMonitorState(); return; } /* master59-clmon: 登録済みの起動でも CLMonitor 照合は試みる（内部フラグで起動ごとに1回だけ） */
         nativeGeoStarting = true;
         try {
           plugin.registerFences({ regions: CAMPUS_FENCES }).then(function(res){
@@ -8148,7 +8302,12 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
                  届かないため、6秒後にもう1回ドレイン＋再判定し、
                  強制終了後の起動でも同じ起動のうちに判定する。
                  記録は tryAutoRecordSession の重複防止で冪等 */
-              setTimeout(function(){ try { drainPendingFenceFixes(plugin); judgePresence(); } catch (e) {} }, 6000);
+              /* master59-latepass: 遅延パスは presenceLatePass へ
+                 移行（6秒の初回＋証拠が無い間は10秒間隔で最大3回
+                 まで再回収。上智 round54b と同じ回数・間隔） */
+              presenceLateRetries = 1;
+              setTimeout(function(){ presenceLatePass(plugin); }, 6000);
+              reconcileMonitorState(); /* master59-clmon: 終了中の入退場を照合 */
             }
           }, function(){
             nativeGeoStarting = false;

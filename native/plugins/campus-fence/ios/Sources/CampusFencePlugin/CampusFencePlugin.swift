@@ -60,7 +60,8 @@ public class CampusFencePlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
         CAPPluginMethod(name: "getAuthorizationStatus", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "requestCurrentFix", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "requestAlwaysUpgrade", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "checkCurrentPresence", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "checkCurrentPresence", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "getMonitorState", returnType: CAPPluginReturnPromise)
     ]
 
     private let defaultsRegionsKey = "campusFence.regions.v1"
@@ -116,6 +117,34 @@ public class CampusFencePlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
     /// iOS 15. Nil on iOS < 17 or until fences are first registered.
     private var monitorBridge: AnyObject?
     private let defaultsMonitorSeenKey = "campusFence.monitorSeen.v1"
+    /// Last CLMonitor transition per condition (master59), persisted
+    /// so getMonitorState can report the satisfied/unsatisfied
+    /// distinction to JS even across launches. The master56
+    /// watermark-only path dropped that distinction: an exit was
+    /// delivered as just another fix and JS could not tell "left at
+    /// T" from "arrived at T".
+    private let defaultsMonitorLastKey = "campusFence.monitorLast.v1"
+
+    private func recordMonitorEvent(identifier: String, satisfied: Bool, date: Date) {
+        var all = UserDefaults.standard.dictionary(forKey: defaultsMonitorLastKey) as? [String: [String: Any]] ?? [:]
+        all[identifier] = ["state": satisfied ? "satisfied" : "unsatisfied",
+                           "time": date.timeIntervalSince1970 * 1000]
+        UserDefaults.standard.set(all, forKey: defaultsMonitorLastKey)
+    }
+
+    private func latestMonitorEvent() -> (identifier: String, satisfied: Bool, date: Date)? {
+        let all = UserDefaults.standard.dictionary(forKey: defaultsMonitorLastKey) as? [String: [String: Any]] ?? [:]
+        var best: (identifier: String, satisfied: Bool, date: Date)?
+        for (id, entry) in all {
+            guard let state = entry["state"] as? String,
+                  let ms = (entry["time"] as? NSNumber)?.doubleValue else { continue }
+            let date = Date(timeIntervalSince1970: ms / 1000)
+            if best == nil || date > best!.date {
+                best = (id, state == "satisfied", date)
+            }
+        }
+        return best
+    }
     /// A retrospective fix in flight (reconcileMonitorRecords): when
     /// its one-shot fix lands, finishFix emits it stamped with the
     /// record's transition time and advances the watermark.
@@ -273,6 +302,40 @@ public class CampusFencePlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
                 "status": Self.authString(self.manager.authorizationStatus),
                 "regions": enabled ? regions.count : 0
             ])
+        }
+    }
+
+    /// CLMonitor state query (master59): JS calls this once per
+    /// launch (reconcileMonitorState) to pick up transitions that
+    /// happened while the app was terminated — WITH their
+    /// satisfied/unsatisfied distinction, which the JS side needs
+    /// to use an exit as "outside at that time" evidence. Waits for
+    /// the bridge's record sync (pending transitions are not in
+    /// lastEvent until the events stream has been consumed), merges
+    /// them into the persisted last-event store, then answers with
+    /// the most recent transition across all conditions. Resolves
+    /// with time 0 when nothing is known (iOS < 17 included).
+    @objc func getMonitorState(_ call: CAPPluginCall) {
+        guard #available(iOS 17.0, *), let bridge = monitorBridge as? CampusMonitorBridge else {
+            return call.resolve(["time": 0])
+        }
+        Task {
+            let records = await bridge.recordsAfterSync()
+            DispatchQueue.main.async { [weak self] in
+                guard let self = self else { return call.resolve(["time": 0]) }
+                for record in records {
+                    self.recordMonitorEvent(identifier: record.identifier, satisfied: record.satisfied, date: record.date)
+                }
+                if let latest = self.latestMonitorEvent() {
+                    call.resolve([
+                        "state": latest.satisfied ? "satisfied" : "unsatisfied",
+                        "time": NSNumber(value: Int(latest.date.timeIntervalSince1970 * 1000)),
+                        "identifier": latest.identifier
+                    ])
+                } else {
+                    call.resolve(["time": 0])
+                }
+            }
         }
     }
 
@@ -434,18 +497,24 @@ public class CampusFencePlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
             bridge = existing
         } else {
             bridge = CampusMonitorBridge()
-            bridge.onEvent = { [weak self] identifier, _, date in
+            bridge.onEvent = { [weak self] identifier, satisfied, date in
                 DispatchQueue.main.async {
                     guard let self = self else { return }
+                    self.recordMonitorEvent(identifier: identifier, satisfied: satisfied, date: date)
                     if Date().timeIntervalSince(date) > 600 {
                         // Delayed delivery of an old transition (the
-                        // app was terminated when it happened): route
-                        // it through the retrospective path so the fix
-                        // is stamped with the transition's own time.
-                        if !self.retroQueue.contains(where: { $0.identifier == identifier && $0.date == date }) {
-                            self.retroQueue.append((identifier: identifier, date: date))
+                        // app was terminated when it happened): an
+                        // entry goes through the retrospective path
+                        // so the fix is stamped with the transition's
+                        // own time. An old exit needs no fix — it is
+                        // picked up from the record store by
+                        // getMonitorState / reconcileMonitorRecords.
+                        if satisfied {
+                            if !self.retroQueue.contains(where: { $0.identifier == identifier && $0.date == date }) {
+                                self.retroQueue.append((identifier: identifier, date: date))
+                            }
+                            self.pumpRetro()
                         }
-                        self.pumpRetro()
                     } else {
                         // A current transition is the same evidence as
                         // a region transition: one-shot fix, journal
@@ -462,24 +531,34 @@ public class CampusFencePlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
 
     /// Retrospective pickup: compare CLMonitor's persisted records
     /// against the watermark of transitions already delivered. For
-    /// the first unseen transition, take a one-shot fix; finishFix
-    /// emits it stamped with the transition's own time (regionId
-    /// "clmonitor") and advances the watermark. If a fix is already
-    /// in flight, leave the watermark alone and retry next launch.
+    /// the first unseen ENTRY transition, take a one-shot fix;
+    /// finishFix emits it stamped with the transition's own time
+    /// (regionId "clmonitor") and advances the watermark. If a fix
+    /// is already in flight, leave the watermark alone and retry
+    /// next launch. Unseen EXIT transitions (master59) take no fix:
+    /// their state is stored for getMonitorState (JS uses the exit
+    /// as outside evidence with its own timestamp) and the
+    /// watermark advances at once.
     private func reconcileMonitorRecords() {
         guard #available(iOS 17.0, *), let bridge = monitorBridge as? CampusMonitorBridge else { return }
         Task {
             let records = await bridge.recordsAfterSync()
             DispatchQueue.main.async { [weak self] in
                 guard let self = self else { return }
-                let seen = UserDefaults.standard.dictionary(forKey: self.defaultsMonitorSeenKey) as? [String: Double] ?? [:]
+                var seen = UserDefaults.standard.dictionary(forKey: self.defaultsMonitorSeenKey) as? [String: Double] ?? [:]
                 for record in records {
+                    self.recordMonitorEvent(identifier: record.identifier, satisfied: record.satisfied, date: record.date)
                     let ms = record.date.timeIntervalSince1970 * 1000
                     if let prev = seen[record.identifier], prev >= ms { continue }
+                    if !record.satisfied {
+                        seen[record.identifier] = ms
+                        continue
+                    }
                     if self.retroIdentifier == record.identifier && self.retroEventTime == record.date { continue }
                     if self.retroQueue.contains(where: { $0.identifier == record.identifier && $0.date == record.date }) { continue }
                     self.retroQueue.append((identifier: record.identifier, date: record.date))
                 }
+                UserDefaults.standard.set(seen, forKey: self.defaultsMonitorSeenKey)
                 self.pumpRetro()
             }
         }
@@ -725,6 +804,7 @@ public class CampusFencePlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
 final class CampusMonitorBridge {
     struct RecordInfo {
         let identifier: String
+        let satisfied: Bool
         let date: Date
     }
 
@@ -776,8 +856,10 @@ final class CampusMonitorBridge {
         for id in await monitor.identifiers {
             if let record = await monitor.record(for: id) {
                 switch record.lastEvent.state {
-                case .satisfied, .unsatisfied:
-                    out.append(RecordInfo(identifier: id, date: record.lastEvent.date))
+                case .satisfied:
+                    out.append(RecordInfo(identifier: id, satisfied: true, date: record.lastEvent.date))
+                case .unsatisfied:
+                    out.append(RecordInfo(identifier: id, satisfied: false, date: record.lastEvent.date))
                 default:
                     continue
                 }
