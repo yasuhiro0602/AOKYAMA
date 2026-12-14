@@ -17,8 +17,15 @@ How it works:
   ONE one-shot fix (`requestLocation()`) and emits a `fenceEnter` event:
   `{ regionId, latitude, longitude, accuracy, time }`.
 - If no JS listener was attached yet (terminated relaunch), the fix is
-  buffered in memory (max 5) and the JS side drains it with
-  `getPendingFixes()` right after its boot-time registration.
+  buffered in UserDefaults (max 20, master55) and the JS side drains it with
+  `getPendingFixes()` right after its boot-time registration. Fence
+  exits take the same one-shot fix (departure evidence for the JS
+  presence journal). master56 adds: Significant Location Change
+  monitoring alongside the fences, a `checkCurrentPresence` launch
+  fallback (requestState), and — on iOS 17+ only, alongside (never
+  instead of) region monitoring — a CLMonitor bridge whose persisted
+  records are compared against a watermark at launch so missed
+  transitions are delivered stamped with their own time.
 - `unregisterFences()` stops monitoring and clears the persisted state;
   it is called when the user turns the in-app location setting OFF.
 - Authorization changes are reported as `fenceAuth` events

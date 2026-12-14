@@ -633,8 +633,10 @@
         background:#E3EDF3; color:#5e1a28; vertical-align:1px; margin-left:5px; letter-spacing:.03em; }
       @media (prefers-color-scheme: dark){ .auto-badge{ background:#07102A; color:#cf8b98; } }
       .sess-chip.saa{ background:#E3EDF3; color:#5e1a28; }
+.sess-chip.sax{ background:#fbe0e4; color:#93303f; }
       .sess-chip.sal{ background:#fdeed3; color:#8a5a00; }
-      @media (prefers-color-scheme: dark){ .sess-chip.saa{ background:#07102A; color:#cf8b98; } .sess-chip.sal{ background:#403311; color:#f2cd7e; } }
+      @media (prefers-color-scheme: dark){ .sess-chip.saa{ background:#07102A; color:#cf8b98; }
+.sess-chip.sax{ background:#402027; color:#f2a3ae; } .sess-chip.sal{ background:#403311; color:#f2cd7e; } }
       .geo-set-row{ display:flex; align-items:center; gap:10px; padding:9px 0; border-bottom:1px dashed var(--app-line); font-size:13.5px; }
       .geo-set-row:last-of-type{ border-bottom:0; }
       .geo-set-row .gs-name{ font-weight:700; }
@@ -7559,7 +7561,7 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
         }
         return false;
       }
-      var GEO_AUTO_LABEL = { a:"出席（自動記録）", l:"遅刻（自動記録）" };
+      var GEO_AUTO_LABEL = { a:"出席（自動記録）", l:"遅刻（自動記録）", x:"欠席（自動記録）" };
       function curIdxFor(c){
         /* 計画は1回＝1行に分解済みなので、今週は単一の回番号と一致する行だけ */
         for (var i=0;i<c.plan.length;i++){
@@ -7782,33 +7784,191 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
         renderGeoChip();
         renderMapMe();
         maybeAutoRecordAttendance();
+        /* master55-attfix: この測位を presence ジャーナルにも残す
+           （時刻は測位自体の timestamp を使う） */
+        notePresenceFix(pos.coords.latitude, pos.coords.longitude,
+          (typeof pos.coords.accuracy === "number" ? pos.coords.accuracy : null),
+          (pos && typeof pos.timestamp === "number" ? pos.timestamp : Date.now()));
       }
       /* 授業時間帯にキャンパス付近にいることを検知したら、そのコマの
          今週の回を「出席」として sessState に記録する（手動記録と同じ
          保存形式・保存経路）。既存の記録（本人・自動とも）は上書きしない。
          休講の日は記録しない。 */
       function maybeAutoRecordAttendance(){
-        if (!geoEnabled || !geoKnown || !geoOnCampus) return;
-        if (TODAY_IDX < 0) return;
-        var pn = periodNow();
-        if (pn === null) return;
-        var c = courseAt(TODAY_IDX, pn);
-        if (!c || c.period === 7) return;
-        if (typeof isOnDemandRec === "function" && isOnDemandRec(c)) return; /* (bl) オンデマンド授業は位置情報で自動記録しない */
-        if (geoPerCourse[c.code] === false) return;
-        var ch = effChange(c.code, todayStr());
-        if (ch && ch.type === "cancel") return;
-        var idx = meetingIdxToday(c, pn);
-        if (idx < 0) return;
-        if (planConf(c) === "rule" && idx >= meetingsTotal(c)) return; /* 計画回数を超える開催には書かない */
-        if (attDel[meetingId(c, idx)]) return; /* 本人が削除した開催には自動で書き戻さない */
-        if (sessState[c.code] && sessState[c.code][idx]) return;      /* 本人記録は上書きしない */
-        if (autoRecordFor(c.code, idx)) return;
+        /* master56-attwake: ライブ経路も開始時刻ルールに統一する。
+           「今キャンパスにいる」だけでは記録せず、judgePresence が
+           開始時刻の在・不在で出席/欠席を判定する（この直後に
+           notePresenceFix が今回の測位を取り込んで再判定する） */
+        judgePresence();
+      }
+      /* master55-attfix: 自動記録のガード一式（オンデマンド除外・科目別
+         OFF・休講・計画回数上限・削除ガード・本人記録優先・自動記録の
+         重複防止）を1か所に集約。「今のコマ」経路と presence 判定の
+         両方が、まったく同じ条件でだけ書く。 */
+      function tryAutoRecordSession(c, idx, ds){
+        if (!c || c.period === 7 || idx < 0) return false;
+        if (typeof isOnDemandRec === "function" && isOnDemandRec(c)) return false; /* (bl) オンデマンド授業は位置情報で自動記録しない */
+        if (geoPerCourse[c.code] === false) return false;
+        var ch = effChange(c.code, ds);
+        if (ch && ch.type === "cancel") return false;
+        var mt = meetingsTotal(c);
+        if (planConf(c) === "rule" && mt > 0 && idx >= mt) return false; /* 計画回数を超える開催には書かない。ただし計画データ未読込で総数が 0（不明）のときはキャップしない — 従来はこの条件で、詳細を開いたことのある科目以外は自動記録が全て止まっていた。開催の回番号は meetingIdxForDate の開催日計算を正とする */
+        if (attDel[meetingId(c, idx)]) return false; /* 本人が削除した開催には自動で書き戻さない */
+        if (sessState[c.code] && sessState[c.code][idx]) return false;      /* 本人記録は上書きしない */
+        var existingAuto = autoRecordFor(c.code, idx);
+        if (existingAuto){
+          /* master56-attwake: 後から届いた強い証拠（遡及の入場記録
+             など）で開始時刻にいたと分かったら、自動の欠席だけを
+             出席に訂正する。本人記録には一切触れない */
+          if (existingAuto.kind === "x"){ existingAuto.kind = "a"; existingAuto.ts = Date.now(); __save(); return true; }
+          return false;
+        }
         geoAutos.push({ code: c.code, sessIdx: idx, kind: "a", why: "geo", ts: Date.now() });
         __save();
+        return true;
       }
+      /* master56-attwake: 欠席の自動記録（最終仕様で対象に追加）。
+         ガードは出席と同一（オンデマンド除外・科目別OFF・休講・
+         計画上限・削除ガード・本人記録優先）。既に自動記録がある
+         コマには書かない（出席への訂正は tryAutoRecordSession 側） */
+      function tryAutoRecordAbsence(c, idx, ds){
+        if (!c || c.period === 7 || idx < 0) return false;
+        if (typeof isOnDemandRec === "function" && isOnDemandRec(c)) return false;
+        if (geoPerCourse[c.code] === false) return false;
+        var ch = effChange(c.code, ds);
+        if (ch && ch.type === "cancel") return false;
+        var mt = meetingsTotal(c);
+        if (planConf(c) === "rule" && mt > 0 && idx >= mt) return false;
+        if (attDel[meetingId(c, idx)]) return false;
+        if (sessState[c.code] && sessState[c.code][idx]) return false;
+        if (autoRecordFor(c.code, idx)) return false;
+        geoAutos.push({ code: c.code, sessIdx: idx, kind: "x", why: "geo", ts: Date.now() });
+        __save();
+        return true;
+      }
+      /* ---------- master55-attfix: presence ジャーナル ----------
+         従来の自動記録は「測位が届いた瞬間の時限」だけで判定して
+         いたため、授業前に着いた学生はほぼ記録されなかった。
+         そこで、キャンパス滞在の事実（presence）を日単位で端末に
+         残し、処理機会（起動・フェンス入場の回収・ライブ入場・
+         マップ測位・前面復帰・アカウント切替）ごとに、その日の
+         コマの窓 [開始, 終了] と presence を突き合わせて判定する。
+         判定は測位の時刻（ev.time）基準で、回収時刻の「今」では
+         行わない。別日の測位はその日の分として扱わない（翌日の
+         同じ時限の別授業に付く事故の防止）。
+         presence の規則:
+         - "in" の測位: since（滞在開始）を立てる。leftAt より後の
+           "in" は新しい滞在として since を立て直す。
+         - "out" の測位: leftAt（離脱の証拠）を立てる。
+         - コマは、窓が始まっている（処理時刻 >= 開始）こと、
+           since <= 終了、leftAt が無いか開始以後であること、を
+           全て満たすときだけ tryAutoRecordSession の全ガードを
+           通して記録する。欠席の自動記録は master56 の最終仕様で対象に追加された（開始時刻にいなかったコマを kind:"x" で記録）。 */
+      var PRESENCE_KEY = "aoyama-mikata-presence-v1";
+      var presenceState = null;
+      var presenceBatchDepth = 0; /* 回収バッチ処理中は判定を最後に1回だけ行う（入場→離脱の順序が逆転して誤記録しないため） */
+      function presenceLoad(){
+        if (presenceState) return presenceState;
+        try { presenceState = JSON.parse(localStorage.getItem(PRESENCE_KEY) || "null"); } catch (e) { presenceState = null; }
+        if (!presenceState || typeof presenceState !== "object") presenceState = { date: "", since: null, leftAt: null, lastOn: null, stays: [] };
+        return presenceState;
+      }
+      function presenceSave(){
+        try { localStorage.setItem(PRESENCE_KEY, JSON.stringify(presenceState)); } catch (e) {}
+      }
+      function presenceForToday(){
+        var p = presenceLoad();
+        var ds = todayStr();
+        if (p.date !== ds){ p.date = ds; p.since = null; p.leftAt = null; p.lastOn = null; p.stays = []; p.evidence = false; presenceSave(); }
+        return p;
+      }
+      var GEO_CIRCLES = null;
+      function geoCircles(){
+        if (!GEO_CIRCLES){
+          GEO_CIRCLES = [ { lat: GEO_CAMPUS.lat, lon: GEO_CAMPUS.lon, r: GEO_CAMPUS.radiusM },
+                          { lat: GEO_CAMPUS2.lat, lon: GEO_CAMPUS2.lon, r: GEO_CAMPUS2.radiusM } ];
+          for (var i = 0; i < GEO_BLDGS.length; i++) GEO_CIRCLES.push({ lat: GEO_BLDGS[i].lat, lon: GEO_BLDGS[i].lon, r: GEO_BLDGS[i].r });
+        }
+        return GEO_CIRCLES;
+      }
+      /* 精度つき分類: "in" = 誤差円ごと判定円の中に収まる（確実に
+         キャンパス内）、"out" = 誤差を差し引いても全ての判定円の
+         外（確実に外）、それ以外は "unknown" として presence には
+         使わない。粗い測位を黙って捨てず、確実な場合だけ使う。 */
+      function geoFixClass(lat, lon, acc){
+        var a = (typeof acc === "number" && acc >= 0) ? acc : 0;
+        var cs = geoCircles();
+        var allOut = true;
+        for (var i = 0; i < cs.length; i++){
+          var d = geoDistanceM(lat, lon, cs[i].lat, cs[i].lon);
+          if (d + a <= cs[i].r) return "in";
+          if (d - a <= cs[i].r) allOut = false;
+        }
+        return allOut ? "out" : "unknown";
+      }
+      function notePresenceFix(lat, lon, acc, t){
+        if (typeof t !== "number" || !(t > 0)) t = Date.now();
+        if (dateStrOf(new Date(t)) !== todayStr()) return; /* 別日の測位は持ち越さない */
+        var cls = geoFixClass(lat, lon, acc);
+        if (cls === "unknown") return;
+        var p = presenceForToday();
+        p.evidence = true; /* master56-attwake: その日、分類済み測位が届いた＝仕組みが動いていた証拠（欠席判定の前提） */
+        if (cls === "in"){
+          if (p.leftAt !== null && t > p.leftAt){ p.since = t; p.leftAt = null; } /* 離脱後の新しい滞在 */
+          else if (p.leftAt === null && (p.since === null || t < p.since)){ p.since = t; } /* master56-attwake: 同じ滞在のより早い入場証拠（CLMonitor の遡及記録など）が後から届いたら since をその時刻まで早める。離脱証拠より前の測位は閉じた滞在のものなので since には使わない */
+          if (p.lastOn === null || t > p.lastOn) p.lastOn = t;
+        } else {
+          if (p.since !== null && t >= p.since && (p.leftAt === null || t > p.leftAt)){
+            p.leftAt = t;
+            /* master56-attwake: 閉じた滞在（入場→退出の区間）も証拠
+               として残す。判定は区間と授業窓の重なりで行うため、
+               その日の2回目以降の滞在に上書きされても、閉じた
+               区間の授業を判定できる */
+            if (!Array.isArray(p.stays)) p.stays = [];
+            var dupStay = false;
+            for (var si = 0; si < p.stays.length; si++){ if (p.stays[si].from === p.since && p.stays[si].to === t) dupStay = true; }
+            if (!dupStay){ p.stays.push({ from: p.since, to: t }); if (p.stays.length > 8) p.stays.splice(0, p.stays.length - 8); }
+          }
+        }
+        presenceSave();
+        if (!presenceBatchDepth) judgePresence();
+      }
+      function judgePresence(){
+        if (!geoEnabled) return;
+        var p = presenceLoad();
+        var ds = todayStr();
+        if (!p || p.date !== ds) return;
+        /* master56-attwake: 最終仕様（2026-12-14確定）— 判定基準は
+           各コマの「開始時刻」の一点。開始時刻にキャンパス内に
+           いた（入場 <= 開始 < 退出、または退出前で滞在中）ら出席、
+           いなかったら欠席。どちらも自動記録する。開始後に着いた
+           場合は定義により欠席になる。区間は現在の滞在（退出前
+           なら継続中）と閉じた滞在（stays）の全部を使う */
+        var intervals = [];
+        if (p.since !== null) intervals.push({ from: p.since, to: (p.leftAt === null ? Infinity : p.leftAt) });
+        if (Array.isArray(p.stays)) for (var sj = 0; sj < p.stays.length; sj++) intervals.push(p.stays[sj]);
+        var insideAtStart = function(S){ for (var sk = 0; sk < intervals.length; sk++){ if (intervals[sk].from <= S && S < intervals[sk].to) return true; } return false; };
+        var date = parseDateStr(ds);
+        if (!date || !isClassDay(date)) return;
+        var dow = (date.getDay() + 6) % 7;
+        if (dow > 5) return;
+        var now = Date.now();
+        for (var i = 0; i < PERIODS.length; i++){
+          var per = PERIODS[i];
+          if (per.n === 7) continue;
+          var c = courseAt(dow, per.n);
+          if (!c) continue;
+          var S = date.getTime() + per.sm * 60000;
+          var E = date.getTime() + per.em * 60000;
+          if (now < S) continue; /* 開始時刻が来ていないコマはまだ判定しない */
+          if (insideAtStart(S)) tryAutoRecordSession(c, meetingIdxForDate(c, ds), ds); /* 開始時刻にキャンパス内 → 出席 */
+          else if (p.evidence) tryAutoRecordAbsence(c, meetingIdxForDate(c, ds), ds); /* 開始時刻にキャンパス内にいなかった → 欠席。欠席判定は、その日ジャーナルに分類済み測位（in/out）が1件以上ある＝仕組みが動いていた日に限る */
+        }
+      }
+      window.__presenceJudge = function(){ try { judgePresence(); } catch (e) {} };
       function geoRecheck(){
         if (!geoEnabled) return;
+        judgePresence(); /* master55-attfix: 前面復帰・定期の処理機会に presence を再判定する */
         if (Date.now() - geoLastCheck < 4 * 60 * 1000) return;
         geoFetchPosition(false);
       }
@@ -7895,9 +8055,21 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
       function handleFenceFix(ev){
         if (!geoEnabled) return; /* OFF の間に届いた分は処理しない */
         if (!ev || typeof ev.latitude !== "number" || typeof ev.longitude !== "number") return;
-        if (typeof ev.accuracy === "number" && ev.accuracy > 250) return; /* 粗すぎる測位は記録に使わない（分からなければ記録しない） */
-        /* ワンショット実測を Web 測位と同じ形に包んで同じ経路へ */
-        applyGeoPosition({ coords: { latitude: ev.latitude, longitude: ev.longitude } });
+        /* master55-attfix: 判定は「今」ではなく測位の時刻 ev.time で
+           行う。新鮮（10分以内）かつ精度十分（250m以下）の測位は
+           従来どおり表示＋即時判定の経路へ。それ以外（終了状態から
+           再起動されて後から届いた測位・粗い測位）は presence
+           ジャーナル経由で、その日の分としてだけ判定する（古い
+           測位でマップのピンを動かしたり、翌日の時間割で判定
+           したりしない）。 */
+        var t = (typeof ev.time === "number" && ev.time > 0) ? ev.time : Date.now();
+        var acc = (typeof ev.accuracy === "number") ? ev.accuracy : null;
+        var fresh = Math.abs(Date.now() - t) <= 10 * 60 * 1000;
+        if (fresh && (acc === null || acc <= 250)){
+          applyGeoPosition({ coords: { latitude: ev.latitude, longitude: ev.longitude, accuracy: acc }, timestamp: t });
+        } else {
+          notePresenceFix(ev.latitude, ev.longitude, acc, t);
+        }
       }
       function attachFenceListener(plugin){
         if (nativeFenceListening || typeof plugin.addListener !== "function") return;
@@ -7916,7 +8088,38 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
         try {
           plugin.getPendingFixes().then(function(res){
             var fixes = (res && res.fixes) || [];
-            for (var i = 0; i < fixes.length; i++) handleFenceFix(fixes[i]);
+            /* master55-attfix: 回収分はまず全件 presence に取り込んで
+               から1回だけ判定する（入場→離脱の順で届いたバッチを、
+               入場の時点で先に記録してしまう事故を防ぐ） */
+            presenceBatchDepth++;
+            try { for (var i = 0; i < fixes.length; i++) handleFenceFix(fixes[i]); }
+            finally { presenceBatchDepth--; }
+            judgePresence();
+          }, function(){});
+        } catch (e) {}
+      }
+      /* master56-attwake: 起動時フォールバック。入場イベント自体が
+         届かなかった場合に備え、起動ごとに1回、
+         現在フェンス内にいるかをネイティブへ問い合わせる
+         （checkCurrentPresence → requestState）。「今いる」という
+         答えは通常の入場経路（ワンショット測位 → fenceEnter /
+         バッファ回収）で presence ジャーナルへ届く。
+         証拠ルール（master55 ジャーナルの意味論そのまま）:
+         - 証拠の時刻は測位自身の timestamp。起動時刻 T に「今いる」
+           と分かっても滞在開始 since は T が最速で、過去へは
+           遡らない（T より前に終わったコマはこの証拠だけでは
+           記録されない。T の時点で進行中のコマは、窓と presence
+           が重なる通常規則で記録される）。
+         - 実際の入場→退出ペアが別にある場合はそちらが支える
+           範囲が広く、ジャーナルが全ソースを統合する。記録は
+           tryAutoRecordSession の重複防止で冪等（SLC・フェンス・
+           起動チェックが同じ滞在を届けても記録は1件だけ）。 */
+      function launchPresenceCheck(plugin){
+        if (!plugin || typeof plugin.checkCurrentPresence !== "function") return;
+        try {
+          plugin.checkCurrentPresence().then(function(){
+            /* リスナ未接続の間にバッファされた分も回収しておく */
+            drainPendingFenceFixes(plugin);
           }, function(){});
         } catch (e) {}
       }
@@ -7934,7 +8137,19 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
             if (res && typeof res.status === "string"){ nativeFenceAuth = res.status; renderGeoSettings(); }
             /* 登録の非同期の間に設定が OFF にされたら、すぐ解除する */
             if (!geoEnabled) nativeGeoStop();
-            else drainPendingFenceFixes(plugin);
+            else { drainPendingFenceFixes(plugin); launchPresenceCheck(plugin);
+              /* master58-presence2nd: 登録時の requestState が返す
+                 ワンショット測位は、起動時ドレイン（登録直後＋
+                 launchPresenceCheck 解決時）の後にネイティブ側
+                 バッファへ保存されることがある（checkCurrentPresence
+                 の Promise は requestState 発行直後に解決し、測位の
+                 完了は粗い測位で約6秒・最長12秒遅れる）。リスナ
+                 未接続でバッファされた測位は入場イベントとして
+                 届かないため、6秒後にもう1回ドレイン＋再判定し、
+                 強制終了後の起動でも同じ起動のうちに判定する。
+                 記録は tryAutoRecordSession の重複防止で冪等 */
+              setTimeout(function(){ try { drainPendingFenceFixes(plugin); judgePresence(); } catch (e) {} }, 6000);
+            }
           }, function(){
             nativeGeoStarting = false;
           });
@@ -9445,7 +9660,7 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
         renderAddCatFilter();
         var q = ((document.getElementById("add-q") || {}).value || "").toLowerCase();
         var cands = COURSES.filter(function(c){ return !coursePlaced(c.code) && c.term === TT_TERM && c.day === addSlot.day && c.period === addSlot.period; });
-        if (addCatFilter !== "すべて" && window.__courseCat) cands = cands.filter(function(c){ var k = window.__courseCat(c); return k && k.key === addCatFilter; });
+        if (addCatFilter !== "すべて") cands = cands.filter(function(c){ return (c.fac || "") === addCatFilter; }); /* master55-catfac: offering-unit filter */
         cands.sort(function(a, b){
           var am = (a.day === addSlot.day && a.period === addSlot.period) ? 0 : 1;
           var bm = (b.day === addSlot.day && b.period === addSlot.period) ? 0 : 1;
@@ -10080,7 +10295,7 @@ var rows = items.map(function(it){
             var sv = sessState[code][mi] || "";
             var auto = (!sv && geoEnabled && geoPerCourse[code] !== false) ? autoRecordFor(code, mi) : null;
             if (auto){
-              return extra.concat(['<li class="sess has-auto'+(cur?' cur':"")+'" data-sess="'+mi+'" role="button" tabindex="0" aria-label="第'+it.kai+'回は青山キャンパスにいた記録から自動で「'+SESS_LABEL[auto.kind]+'」と記録されています（タップで本人記録に直せます）"><span class="wn">'+it.kai+'</span><span>'+esc(topic)+'<span class="auto-badge">青山で自動</span></span>'+(cur?'<span class="thisweek">今週</span>':"")+'<span class="sess-chip s'+(auto.kind==="a"?"aa":"al")+'" data-chip="'+mi+'"'+(cur?' style="margin-left:6px"':"")+'>'+GEO_AUTO_LABEL[auto.kind]+'</span></li>']);
+              return extra.concat(['<li class="sess has-auto'+(cur?' cur':"")+'" data-sess="'+mi+'" role="button" tabindex="0" aria-label="第'+it.kai+'回は青山キャンパスにいた記録から自動で「'+SESS_LABEL[auto.kind]+'」と記録されています（タップで本人記録に直せます）"><span class="wn">'+it.kai+'</span><span>'+esc(topic)+'<span class="auto-badge">青山で自動</span></span>'+(cur?'<span class="thisweek">今週</span>':"")+'<span class="sess-chip s'+(auto.kind==="a"?"aa":auto.kind==="x"?"ax":"al")+'" data-chip="'+mi+'"'+(cur?' style="margin-left:6px"':"")+'>'+GEO_AUTO_LABEL[auto.kind]+'</span></li>']);
             }
             return extra.concat(['<li class="sess'+(cur?' cur':"")+'" data-sess="'+mi+'" role="button" tabindex="0" aria-label="第'+it.kai+'回の出欠を記録（タップで 出席→遅刻→欠席→休講→未記録）"><span class="wn">'+it.kai+'</span><span>'+esc(topic)+'</span>'+(cur?'<span class="thisweek">今週</span>':"")+'<span class="sess-chip '+(sv?("s"+sv):"")+'" data-chip="'+mi+'"'+(cur?' style="margin-left:6px"':"")+'>'+(sv?SESS_LABEL[sv]:"未記録")+'</span></li>']);
           }).reduce(function(a,b){ return a.concat(b); }, []).join("");
@@ -10865,12 +11080,20 @@ var rows = items.map(function(it){
       function renderAddCatFilter(){
         var el = document.getElementById("add-cat-filter");
         if (!el) return;
-        if (!catDataAvail()){ el.style.display = "none"; el.innerHTML = ""; __addCatRendered = ""; return; }
-        var key = addCatFilter;
+        /* master55-catfac: chips are the offering units (fac) that
+           actually occur in this term's course data, in count order
+           — Aoyama's real classification (no requirement tables
+           exist for Aoyama). */
+        var key = addCatFilter + "|" + TT_TERM;
         if (__addCatRendered === key) return;
         __addCatRendered = key;
+        var counts = {};
+        COURSES.forEach(function(c){ if (c.term === TT_TERM && c.fac) counts[c.fac] = (counts[c.fac] || 0) + 1; });
+        var facs = Object.keys(counts).sort(function(x, y){ return counts[y] - counts[x] || (x < y ? -1 : 1); });
+        if (!facs.length){ el.style.display = "none"; el.innerHTML = ""; return; }
+        if (addCatFilter !== "すべて" && !counts[addCatFilter]) addCatFilter = "すべて";
         el.style.display = "";
-        el.innerHTML = '<div class="fac-chips">' + CAT_FILTERS.map(function(cf){
+        el.innerHTML = '<div class="fac-chips">' + [["すべて", "すべて"]].concat(facs.map(function(f){ return [f, f]; })).map(function(cf){
           return '<button data-acat="' + cf[0] + '" class="' + (cf[0] === addCatFilter ? "on" : "") + '">' + cf[1] + '</button>';
         }).join("") + '</div>';
         el.querySelectorAll("[data-acat]").forEach(function(b){
@@ -13180,7 +13403,18 @@ var rows = items.map(function(it){
              止めても共有オフや編集の公開が失われることはない） */
           if (!shareHydrated) return;
           if (!shareMaster){
-            if (sharePubLastHash !== "__off__"){ sharePubLastHash = "__off__"; window.__fbPublishShare(null); }
+            /* master57-shareadmin：全体オフでも公開データは削除しない。
+               off フラグ付きのまま保持・同期し続け、一般ユーザーに
+               見せないのは表示側（applySharedCal／検索／友達かも）の
+               役目にする。管理者は生データ＋状態表示で確認できる */
+            var offPayload = buildSharedCalPayload();
+            offPayload.off = true;
+            var offHash = JSON.stringify(offPayload);
+            if (offHash !== sharePubLastHash){
+              sharePubLastHash = offHash;
+              offPayload.updatedAt = Date.now();
+              window.__fbPublishShare(offPayload);
+            }
             return;
           }
           var payload = buildSharedCalPayload();
@@ -13233,7 +13467,9 @@ var rows = items.map(function(it){
       function applySharedCal(f, cal){
         var myUid = (window.__fbAccount && window.__fbAccount.uid) || "";
         f._cal = cal || null;
-        if (!cal || !myUid){ f.sharedWithMe = false; return; }
+        /* master57-shareadmin：全体オフ（off フラグ）の相手は、for の
+           設定に関わらず一般ユーザーには未共有として扱う */
+        if (!cal || cal.off || !myUid){ f.sharedWithMe = false; return; }
         var entry = (cal.for || {})[myUid];
         f.sharedWithMe = !!(entry && entry.share);
       }
@@ -16322,6 +16558,10 @@ var rows = items.map(function(it){
           __captureDefaults();
           __persistRestore();
           __fsRerender();
+          /* master55-attfix: 全科目データの到着も処理機会。起動直後に
+             回収したフェンス測位は、データ未到着だとその場で判定
+             できないため、到着した時点で presence を再判定する */
+          try { if (typeof judgePresence === "function") judgePresence(); } catch (e) {}
           try {
             for (var n = 1; n <= 7; n++) {
               if (__richState[n] === 2) { __richState[n] = 0; __loadRich(n); }
@@ -17251,7 +17491,7 @@ var rows = items.map(function(it){
         var seq = ++admuState.seq;
         if (box) box.innerHTML = '<p class="adm-note">検索中…</p>';
         var normQ = rawQ.replace(/^@+/, "").toLowerCase();
-        window.__fbSearchUsers(rawQ, normQ).then(function(users){
+        window.__fbSearchUsers(rawQ, normQ, { admin: true }).then(function(users){
           if (seq !== admuState.seq) return;
           admuState.results = (users || []).slice();
           renderAdmuResults();
@@ -17269,7 +17509,7 @@ var rows = items.map(function(it){
       function admuOpenUser(uid, basic){
         if (!uid) return;
         admuState.targetUid = uid;
-        admuState.profile = basic ? { uid: uid, username: basic.username || "", displayName: basic.displayName || "", photoURL: basic.photoURL || "", role: basic.role || "" } : undefined;
+        admuState.profile = basic ? { uid: uid, username: basic.username || "", displayName: basic.displayName || "", photoURL: basic.photoURL || "", role: basic.role || "", faculty: basic.faculty || "", department: basic.department || "", grade: basic.grade || 0, createdAt: basic.createdAt || 0 } : undefined;
         admuState.profileFull = false;
         admuState.reviews = undefined;
         admuState.stateCal = undefined;
@@ -17306,11 +17546,24 @@ var rows = items.map(function(it){
         else admuState.stateCal = data || null;
         renderAdmuShell();
       };
+      /* master57-shareadmin：管理者詳細に共有設定の状態を明示する。
+         全体オフは「一般ユーザーに見せない」だけで、データは
+         off フラグ付きで保持される。公開データ自体が無い場合は、
+         旧仕様で削除された全体オフと未公開を区別できないため、
+         その旨を含めて表示する */
+      function admuShareStateHTML(p){
+        var cal = p && p.sharedCal;
+        if (cal && cal.off) return '<p class="adm-note">共有設定：オフ（一般ユーザーには表示されません。データは保持されています）</p>';
+        if (cal) return '<p class="adm-note">共有設定：オン（時間割を公開しています）</p>';
+        return '<p class="adm-note">共有設定：公開データなし（全体オフ／未公開。同期データがあれば下に運営用として表示します）</p>';
+      }
       function admuPanelGridHTML(p){
         var cal = p && p.sharedCal;
         if (cal && (cal.tt || []).length){
           var shim = { name: p.displayName || p.username || "", _cal: cal };
-          return '<p class="adm-note" style="margin-bottom:6px">本人が共有している時間割です。</p>' + friendWeekGridHTML(shim);
+          /* master57-shareadmin：全体オフでも管理者には時間割を見せる。
+             一般ユーザーには出ていないことを注記で明示する */
+          return '<p class="adm-note" style="margin-bottom:6px">' + (cal.off ? "共有オフの時間割です（一般ユーザーには表示されません・管理者のみ表示）。" : "本人が共有している時間割です。") + '</p>' + friendWeekGridHTML(shim);
         }
         /* 第53弾：共有が無い場合は、本人の端末間同期データから運営だけが
            確認する（読み取り専用）。管理者でなければ読み取りは走らない。 */
@@ -17351,7 +17604,10 @@ var rows = items.map(function(it){
           h += '<div class="admu-prof" style="margin-top:10px"><span class="adm-t">' + esc(name) + adminBadgeHtml(p) + '</span>' +
             (p.username ? '<span class="adm-m">@' + esc(p.username) + '</span>' : '') +
             (aff.length ? '<span class="adm-m">' + esc(aff.join(" ・ ")) + '</span>' : '') +
-            '<span class="adm-m">ID: ' + esc(p.uid) + '</span></div>';
+            '<span class="adm-m">ID: ' + esc(p.uid) + '</span>' +
+            (p.createdAt ? '<span class="adm-m">登録日: ' + esc(admFmtDate(p.createdAt)) + '</span>' : '') +
+            (function(){ var days55 = (dashState.stats && dashState.stats.activity && dashState.stats.activity[p.uid]) || []; if (!days55.length) return ''; var sd55 = days55.slice().sort(); return '<span class="adm-m">最終利用: ' + esc(sd55[sd55.length - 1]) + '</span>'; })() +
+            '</div>';
           h += '<div><div class="adm-sec-t">管理者権限</div>';
           if (admuState.roleDenied) h += '<div class="adm-hint">管理者ルール（v7）が未公開です。Firestore のルールを v7 に更新すると、権限の付与・解除ができるようになります。</div>';
           if (p.role === "admin"){
@@ -17372,7 +17628,7 @@ var rows = items.map(function(it){
             h += '<p class="adm-note">このユーザーにブルーバッジは付いていません。</p><div class="adm-acts"><button type="button" class="adm-btn" data-admu-badge="grant">ブルーバッジを付ける</button></div>';
           }
           h += '</div>';
-          h += '<div><div class="adm-sec-t">時間割</div>'  + (admuState.profileFull ? admuPanelGridHTML(p) : '<p class="adm-note">読み込み中…</p>') + '</div>';
+          h += '<div><div class="adm-sec-t">時間割</div>'  + (admuState.profileFull ? admuShareStateHTML(p) + admuPanelGridHTML(p) : '<p class="adm-note">読み込み中…</p>') + '</div>';
           h += '<div><div class="adm-sec-t">このユーザーの口コミ</div><div class="adm-list" id="admu-reviews-list"></div></div>';
         }
         body.innerHTML = h;
@@ -17682,8 +17938,20 @@ var rows = items.map(function(it){
         }
         return h + '</div>';
       }
+      var dashPeriod = "week"; /* master55-admdash: aggregation period week|month|all */
       document.addEventListener("click", function(ev){
         if (ev.target && ev.target.id === "dash-detail-btn"){ dashDetailOpen = !dashDetailOpen; renderDash(); }
+        var t55 = ev.target;
+        if (!t55 || !t55.closest) return;
+        var pb55 = t55.closest("[data-dash-period]");
+        if (pb55){ dashPeriod = pb55.getAttribute("data-dash-period") || "week"; renderDash(); return; }
+        var hit55 = t55.closest("[data-admu-dash]");
+        if (hit55){
+          var uid55 = hit55.getAttribute("data-admu-dash");
+          var u55 = ((dashState.stats && dashState.stats.users) || []).filter(function(x){ return x.uid === uid55; })[0];
+          admuShow();
+          admuOpenUser(uid55, u55);
+        }
       });
       function renderDash(){
         var body = document.getElementById("admd-body");
@@ -17718,8 +17986,8 @@ var rows = items.map(function(it){
         h += dashMeasureHTML(s, users);         var newest = users.slice().sort(function(a, b){ return (b.createdAt || 0) - (a.createdAt || 0); }).slice(0, 10);
         h += '<div><div class="adm-sec-t">新しいユーザー</div><div class="adm-list">' + (newest.length ? newest.map(function(u){
           var name = u.displayName || (u.username ? "@" + u.username : "（名前未設定）");
-          return '<div class="adm-row"><span class="adm-t">' + esc(name) + adminBadgeHtml(u) + '</span>' +
-            '<span class="adm-m">' + (u.username ? "@" + esc(u.username) + " ・ " : "") + admFmtDate(u.createdAt) + 'に登録</span></div>';
+          return '<button type="button" class="adm-hit" data-admu-dash="' + esc(u.uid) + '"><span class="adm-hit-main"><span class="adm-t">' + esc(name) + adminBadgeHtml(u) + '</span>' +
+            '<span class="adm-m">' + (u.username ? "@" + esc(u.username) + " ・ " : "") + admFmtDate(u.createdAt) + 'に登録</span></span><span class="set-chev">›</span></button>';
         }).join("") : '<p class="adm-note">ユーザーがいません。</p>') + '</div></div>';
         body.innerHTML = h;
       }
@@ -17733,29 +18001,50 @@ var rows = items.map(function(it){
         function gLab(g){ return g === 0 ? "未設定" : g + "年"; }
         var now = Date.now();
         var thisW = wStart(now), lastW = thisW - 7 * 86400000;
-        var h = '<div><div class="adm-sec-t">計測（学年別コホート）</div>';
+        /* master55-admdash: period bounds for the switcher */
+        var pFrom = thisW, pTo = thisW + 7 * 86400000, pPrevFrom = lastW, pLab = "今週", pPrevLab = "先週";
+        if (dashPeriod === "month"){
+          var dm55 = new Date(now); dm55.setHours(0, 0, 0, 0); dm55.setDate(1); pFrom = dm55.getTime();
+          var nm55 = new Date(dm55.getTime()); nm55.setMonth(nm55.getMonth() + 1); pTo = nm55.getTime();
+          var pm55 = new Date(dm55.getTime()); pm55.setMonth(pm55.getMonth() - 1); pPrevFrom = pm55.getTime(); pLab = "今月"; pPrevLab = "先月";
+        } else if (dashPeriod === "all"){ pFrom = 0; pTo = null; pPrevFrom = null; pLab = "全期間"; pPrevLab = ""; }
+        function activeInRange(u, from, to){
+          var days = (act && act[u.uid]) || [];
+          for (var i = 0; i < days.length; i++){
+            var p = String(days[i]).split("-");
+            if (p.length !== 3) continue;
+            var t = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2])).getTime();
+            if (t >= from && (to === null || t < to)) return true;
+          }
+          return false;
+        }
+        var h = '<div><div class="adm-sec-t">計測（学年別コホート）</div>' +
+          '<div class="adm-acts" style="margin-bottom:10px">' +
+          [["week", "今週"], ["month", "今月"], ["all", "全期間"]].map(function(pr){
+            return '<button type="button" class="adm-btn' + (dashPeriod === pr[0] ? " armed" : "") + '" data-dash-period="' + pr[0] + '">' + pr[1] + '</button>';
+          }).join("") + '</div>';
         var g1 = users.filter(function(u){ return gradeOf(u) === 1; });
-        var g1New = g1.filter(function(u){ return (u.createdAt || 0) >= thisW; }).length;
+        var g1New = g1.filter(function(u){ return (u.createdAt || 0) >= pFrom; }).length;
         var g1Done = g1.filter(function(u){ return u.ttDone; }).length;
-        h += '<div class="admd-line"><span>新入生（1年）</span><b>登録 ' + g1.length + "人 ／ 今週 +" + g1New + "人 ／ 時間割完了 " + g1Done + "人</b></div>";
+        h += '<div class="admd-line"><span>新入生（1年）</span><b>登録 ' + g1.length + "人 ／ " + pLab + " +" + g1New + "人 ／ 時間割完了 " + g1Done + "人</b></div>";
         var newByG = { "1": 0, "2": 0, "3": 0, "4": 0, "0": 0 }, lastNewByG = { "1": 0, "2": 0, "3": 0, "4": 0, "0": 0 };
         users.forEach(function(u){
           if (!u.createdAt) return;
           var g = String(gradeOf(u));
-          if (u.createdAt >= thisW) newByG[g]++;
-          else if (u.createdAt >= lastW) lastNewByG[g]++;
+          if (u.createdAt >= pFrom) newByG[g]++;
+          else if (pPrevFrom !== null && u.createdAt >= pPrevFrom) lastNewByG[g]++;
         });
         h += ["1", "2", "3", "4", "0"].map(function(g){
-          return '<div class="admd-line"><span>今週の新規登録（' + gLab(Number(g)) + '）</span><b>' + newByG[g] + "人（先週 " + lastNewByG[g] + "人）</b></div>";
+          return '<div class="admd-line"><span>' + pLab + 'の新規登録（' + gLab(Number(g)) + '）</span><b>' + newByG[g] + (pPrevLab ? "人（" + pPrevLab + " " + lastNewByG[g] + "人）" : "人") + "</b></div>";
         }).join("");
         var doneAll = users.filter(function(u){ return u.ttDone; }).length;
         h += '<div class="admd-line"><span>時間割の完了（全体）</span><b>' + doneAll + " / " + users.length + "人（" + (users.length ? Math.round(doneAll / users.length * 100) : 0) + "%）</b></div>";
         if (Array.isArray(s.reviewList)){
-          var rw = s.reviewList.filter(function(r){ return r.ts >= thisW; });
+          var rw = s.reviewList.filter(function(r){ return r.ts >= pFrom; });
           var posters = {};
           rw.forEach(function(r){ if (r.uid) posters[r.uid] = 1; });
-          var rl = s.reviewList.filter(function(r){ return r.ts >= lastW && r.ts < thisW; });
-          h += '<div class="admd-line"><span>今週の口コミ投稿</span><b>' + rw.length + "件 ／ 投稿者 " + Object.keys(posters).length + "人（先週 " + rl.length + "件）</b></div>";
+          var rl = (pPrevFrom === null) ? [] : s.reviewList.filter(function(r){ return r.ts >= pPrevFrom && r.ts < pFrom; });
+          h += '<div class="admd-line"><span>' + pLab + 'の口コミ投稿</span><b>' + rw.length + "件 ／ 投稿者 " + Object.keys(posters).length + (pPrevLab ? "人（" + pPrevLab + " " + rl.length + "件）" : "人") + "</b></div>";
         }
         var act = s.activity;
         var activeIn = function(u, w0){
@@ -17774,11 +18063,11 @@ var rows = items.map(function(it){
           var actByG = { "1": 0, "2": 0, "3": 0, "4": 0, "0": 0 }, actLastByG = { "1": 0, "2": 0, "3": 0, "4": 0, "0": 0 };
           users.forEach(function(u){
             var g = String(gradeOf(u));
-            if (activeIn(u, thisW)) actByG[g]++;
-            if (activeIn(u, lastW)) actLastByG[g]++;
+            if (activeInRange(u, pFrom, pTo)) actByG[g]++;
+            if (pPrevFrom !== null && activeInRange(u, pPrevFrom, pFrom)) actLastByG[g]++;
           });
           h += ["1", "2", "3", "4", "0"].map(function(g){
-            return '<div class="admd-line"><span>今週のアクティブ（' + gLab(Number(g)) + '）</span><b>' + actByG[g] + "人（先週 " + actLastByG[g] + "人）</b></div>";
+            return '<div class="admd-line"><span>' + pLab + 'のアクティブ（' + gLab(Number(g)) + '）</span><b>' + actByG[g] + (pPrevLab ? "人（" + pPrevLab + " " + actLastByG[g] + "人）" : "人") + "</b></div>";
           }).join("");
           [1, 2, 4].forEach(function(n){
             var den = 0, num = 0;
@@ -19046,7 +19335,12 @@ var rows = items.map(function(it){
             if (typeof window.__renderProfileCard === "function") { try { window.__renderProfileCard(); } catch (e) {} }
           }
         } catch (e) {}
-        __fsRerender();
+                /* master55-attfix: アカウント切替のセッション内でもフェンス
+           登録をやり直し（従来は次のコールド起動まで未登録のままに
+           なり得た）、presence ジャーナルを切替先の状態で再判定する */
+        try { if (typeof nativeGeoSync === "function") nativeGeoSync(); } catch (e) {}
+        try { if (typeof window.__presenceJudge === "function") window.__presenceJudge(); } catch (e) {}
+__fsRerender();
       };
       /* ===== 第27弾：自分の状態のクラウド同期（users/{uid}/private/state） =====
          時間割・課題・予定・出欠・履修登録メモは、これまで端末内
@@ -19549,6 +19843,7 @@ function icalSetStatus(msg, isErr){
       renderGeoChip(); renderGeoSettings();
       geoBootCheck();
       nativeGeoSync();
+      judgePresence(); /* master55-attfix: 起動時に presence ジャーナルを再判定する */
       syncTaskNotifs(); /* ネイティブ：復元された課題のリマインドを予約し直す（許可済みのときだけ） */
       setInterval(webNotifTick, 30000); /* Web：開いている間のリマインド通知チェック */
       setTimeout(webNotifTick, 5000);
@@ -20440,7 +20735,7 @@ html, body{ overflow-x:hidden !important; }
          displayName の前方一致（入力そのまま）を併せ、uid で重複を除き、
          自分自身は除いて返す。保存・読み込みは自分の friends サブ
          コレクションだけを対象にする（セキュリティルールと一致）。 */
-      async function searchUsers(rawQ, normQ) {
+      async function searchUsers(rawQ, normQ, opts) {
         const usersRef = collection(db, "users");
         const found = new Map();
         const me = window.__fbAccount && window.__fbAccount.uid;
@@ -20448,6 +20743,9 @@ html, body{ overflow-x:hidden !important; }
           snap.forEach((d) => {
             if (d.id === me) return;
             const v = d.data() || {};
+            /* master57-shareadmin：全体オフのユーザーは一般検索に出さ
+               ない。管理者検索（opts.admin）では状態確認のため出す */
+            if (!(opts && opts.admin) && v.sharedCal && v.sharedCal.off === true) return;
             found.set(d.id, { uid: d.id, username: v.username || "", displayName: v.displayName || "", photoURL: v.photoURL || "", iconImg: (typeof v.iconImg === "string" ? v.iconImg : ""), role: v.role || "", badge: v.badge || "", faculty: v.faculty || "", department: v.department || "", grade: v.grade || 0, bio: (typeof v.bio === "string" ? v.bio : "") });
           });
         };
@@ -20542,6 +20840,9 @@ html, body{ overflow-x:hidden !important; }
             const sDoc = await getDoc(doc(db, "users", uid));
             if (!sDoc.exists()) return;
             const v = sDoc.data() || {};
+            /* master57-shareadmin：全体オフのユーザーは「友達かも」に
+               出さない（一般ユーザー向けの表示からは外す） */
+            if (v.sharedCal && v.sharedCal.off === true) return;
             const c = counts.get(uid);
             out.push({ uid: uid, username: v.username || "", displayName: v.displayName || "", photoURL: v.photoURL || "", iconImg: (typeof v.iconImg === "string" ? v.iconImg : ""), role: v.role || "", badge: v.badge || "", faculty: v.faculty || "", department: v.department || "", grade: v.grade || 0, bio: (typeof v.bio === "string" ? v.bio : ""), mutual: c.mutual, mutualName: c.mutualName });
           } catch (e) { /* プロフィールが引けない候補は落とす */ }
@@ -20569,7 +20870,7 @@ html, body{ overflow-x:hidden !important; }
       window.__fbRefreshFriends = () => { refreshFriendsAndRequests(); };
 
       if (auth && db) {
-        window.__fbSearchUsers = (rawQ, normQ) => searchUsers(rawQ, normQ);
+        window.__fbSearchUsers = (rawQ, normQ, opts) => searchUsers(rawQ, normQ, opts);
       window.__fbLoadSuggestions = () => loadSuggestions();
         window.__fbPersistFriend = async (friend) => {
           const acct = window.__fbAccount;
@@ -21006,6 +21307,7 @@ html, body{ overflow-x:hidden !important; }
               uid: uid, username: v.username || "", displayName: v.displayName || "",
               photoURL: v.photoURL || "", role: v.role || "", badge: v.badge || "",
               grade: v.grade || 0, faculty: v.faculty || "", department: v.department || "",
+              createdAt: tsToMs(v.createdAt),
               sharedCal: v.sharedCal || null
             });
           } catch (e) {
@@ -21098,8 +21400,9 @@ html, body{ overflow-x:hidden !important; }
 
         /* ---------- 時間割共有の実同期ブリッジ（第23弾） ----------
            公開先は自分の users/{uid} の sharedCal フィールド（ルール v5：
-           書込は本人のみ、読取はログイン中なら可）。マスターオフ時は
-           フィールドごと削除する。読み込みは相手の users ドキュメントを
+           書込は本人のみ、読取はログイン中なら可）。マスターオフ時も
+           フィールドは削除せず off フラグ付きで保持する
+           （master57-shareadmin）。読み込みは相手の users ドキュメントを
            1件引いて sharedCal だけを本体側（__fbSetSharedCal）へ渡す。
            読み込み失敗時は undefined を渡し、本体側はキャッシュしない。 */
         window.__fbPublishShare = async (payload) => {
@@ -21389,7 +21692,13 @@ html, body{ overflow-x:hidden !important; }
               }
               if (okCount === 0 && deniedCount > 0) activity = null;
             } catch (e) { activity = null; }
-            done({ users: users, reviewCount: reviewCount, activity: activity });
+            let reviewList = null;
+            try {
+              const rs2 = await getDocs(query(collection(db, "reviews"), limit(1000)));
+              reviewList = [];
+              rs2.forEach((d) => { const v = d.data() || {}; reviewList.push({ ts: revTsOf(v), uid: v.uid || "" }); });
+            } catch (e) { /* list unavailable: the review row stays hidden */ }
+            done({ users: users, reviewCount: reviewCount, activity: activity, reviewList: reviewList });
           } catch (e) {
             console.warn("管理統計の読み込みに失敗しました", e);
             done(null);
@@ -22389,7 +22698,7 @@ html, body{ overflow-x:hidden !important; }
 <style id="drawer-scroll-fix">#drawer{ overflow-y:auto; -webkit-overflow-scrolling:touch; overscroll-behavior:contain; }#drawer>*{ flex-shrink:0; }#drawer .drawer-foot{ flex-shrink:0; }</style>
 <style id="syl-appsearch-style">#view-syl .appbar .searchbox{ position:static; flex:1 1 auto; margin:0; padding:0; background:transparent; }#view-syl .appbar .searchbox input{ width:100%; min-height:44px; border-radius:999px; border:1px solid var(--app-line); background:var(--app-card); padding:10px 16px; font-size:14px; }</style>
 
-<style id="cat-chip-style">.cat-chip{display:inline-block;font-size:10.5px;font-weight:800;line-height:1;padding:4px 8px;border-radius:999px;margin-left:8px;vertical-align:middle;white-space:nowrap}.cat-chip.req{background:#FADDE1;color:#B02338}.cat-chip.semi{background:#DCE7F7;color:#1D4E9E}.cat-chip.elec{background:#CFEAE2;color:#146B58}.cat-chip.free{background:#E6EBCB;color:#5A6B23}.cat-chip.common{background:#F1E5BE;color:#7A5B00}.cat-chip.ng{background:#E4E7EB;color:#3F4756}</style>
+<style id="cat-chip-style">.cat-chip{display:inline-block;font-size:10.5px;font-weight:800;line-height:1;padding:4px 8px;border-radius:999px;margin-left:8px;vertical-align:middle;white-space:nowrap}.cat-chip.req{background:#FADDE1;color:#B02338}.cat-chip.semi{background:#DCE7F7;color:#1D4E9E}.cat-chip.elec{background:#CFEAE2;color:#146B58}.cat-chip.free{background:#E6EBCB;color:#5A6B23}.cat-chip.common{background:#F1E5BE;color:#7A5B00}.cat-chip.ng{background:#E4E7EB;color:#3F4756}.cat-chip.fac{background:#E3EDE6;color:#194530}</style>
 <script id="cat-data-js">
 window.__catData = {};
 window.__catReq = {};
@@ -22416,6 +22725,20 @@ window.__courseCat = function(c){
 window.__catChip = function(c){
   var r = window.__courseCat(c);
   return r ? '<span class="cat-chip ' + r.key + '">' + r.label + '</span>' : '';
+};
+/* master55-catfac: Aoyama's syllabus data carries no numbering or
+   requirement-category field (verified 2026-12-14: numbering/level/
+   form empty on all 9,128 light rows), so the profile-table
+   classifier above can never answer here. The one classification
+   every Aoyama course carries is its offering unit (fac, 100%
+   coverage). Fall back to it so badges show the real category;
+   a course without fac still gets no badge. */
+var __origCourseCat55 = window.__courseCat;
+window.__courseCat = function(c){
+  var r = __origCourseCat55(c);
+  if (r) return r;
+  if (!c || !c.fac) return null;
+  return { key: "fac", label: c.fac };
 };
 </script>
 <style id="cat-filter-fix">#cat-filter .fac-head{ display:flex; align-items:center; gap:8px; width:100%; background:transparent; border:0; box-shadow:none; color:var(--app-ink); font-family:inherit; font-size:13px; font-weight:700; cursor:pointer; padding:4px 2px 8px; min-height:0; border-radius:0; text-align:left; }#cat-filter .fac-head b{ color:var(--claret); font-weight:800; }#cat-filter .fac-head .fac-chev{ margin-left:auto; color:var(--app-sub); transition:transform .2s ease; flex:none; }#cat-filter .fac-head .fac-chev.open{ transform:rotate(180deg); }#view-syl #cat-filter{ position:static; }#view-syl #fac-filter{ position:static; }</style><style id="credits-mode-style">.ga-mode{ display:flex; gap:6px; margin:0 0 10px; }.ga-mode button{ flex:1; min-height:36px; border-radius:999px; border:1px solid var(--app-line); background:var(--app-card); color:var(--app-sub); font:inherit; font-size:13px; font-weight:700; cursor:pointer; }.ga-mode button.on{ background:var(--claret); border-color:var(--claret); color:#fff; }.ga-cats{ margin-top:10px; border-top:1px solid var(--app-line); padding-top:8px; }.ga-cats-h{ font-size:11px; font-weight:800; color:var(--app-sub); margin:0 0 4px 2px; }.ga-mrow.ga-sub{ padding-left:14px; }.ga-mbar.ga-nobar{ background:transparent; }.ga-ngname{ color:#B02338; font-weight:800; }.ga-ng-note{ font-size:11px; color:#B02338; padding:1px 0 2px 14px; }</style><style id="pf-err-fix-style">#pf-name.pf-invalid, #pf-userid.pf-invalid{ border-color:#C22F47 !important; box-shadow:0 0 0 3px rgba(194,47,71,.18); } #share-master[disabled]{ opacity:.45; }</style>
