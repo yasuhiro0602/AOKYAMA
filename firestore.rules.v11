@@ -1,0 +1,215 @@
+rules_version = '2';
+
+// v11（2026-12-14・master60、上智 round58 と同一内容）：v9 へ2つ追加し、
+// stats を明記する。
+//   (a) users/{userId}/activity/{dayId} の match を新設する。これまで
+//       activity への match が無く、日次アクティブ記録（2026-12-05
+//       追加）の書き込みも、管理ダッシュボード「利用状況」の読み取りも、
+//       catch-all で全て拒否されていた（DAU/WAU/MAU が 0 のままだった
+//       原因）。本人は自分の記録を読み書きでき、管理者は読み取り
+//       （get/list）のみ可。master60 からは同じドキュメントに使用時間
+//       （sec：その日に前面で使った合計秒数）も記録する。
+//   (b) stats/summary・stats/counters の match を明記する（ポータル用
+//       集計。2026-12-07 にコンソールで公開された内容と同一で、今回の
+//       再公開で消えないようにファイルにも書き残す）。summary は集計値
+//       だけ（個人情報なし）なので読み取りは全員可、書き込みは管理者
+//       のみ。counters は初回起動の台数カウント（installs の加算）
+//       だけを誰でも可にし、それ以外は不可。
+//   v9 の内容（private の管理者 get＝共有オフの時間割を運営が確認する
+//   仕様を含む）はそのまま維持。このファイル1回の公開で、共有オフの
+//   管理者確認と利用状況・使用時間の集計の両方が有効になる。
+//   オーナーの作業：このルールをコンソールで公開するだけ。
+//   ※公開記録上の現行は v9（2026-12-06 公開）。v10 は上智側の版番号で、
+//     青学ではこの v11 が次の公開になる。
+//
+// v9（2026-12-03・第53弾）：v8 へ2つだけ追加。
+//   (a) users/{userId}/private/{docId} の「取得（get）」を管理者にも許可
+//       する（管理画面のユーザー検索で、共有オフのユーザーの時間割を、
+//       本人の端末間同期データから配置だけ取り出して確認するため）。
+//       一覧取得（list）は管理者でも不可のまま、書き込みも従来どおり
+//       本人のみ。アプリ側は permission-denied の間は従来表示に
+//       フォールバックするので、公開前でも壊れない。
+//   (b) users の update：管理者は他人のドキュメントについて、変更される
+//       キーが badge だけのとき（ブルーバッジの付与・解除）も更新可に
+//       する（v7 の role 限定と同じ書き方）。チーム製のバッジ機能が
+//       「ルール v7 が未公開」と表示して動かないのは、v8 が role 以外の
+//       変更を拒否するため。その解消用。
+//   v8 の内容はそのまま維持。
+//   オーナーの作業：このルールをコンソールで公開するだけ。
+//
+// v8（2026-12-01・第49弾）：アカウント削除を完全にするため、v7 へ2つ追加。
+//   (a) reviews/{reviewId}/helpful/{voterId} の削除：投票者本人に加え、
+//       その口コミの投稿者本人も削除できる（自分の口コミを消すときに、
+//       ついた投票も一緒に片付けるため）。投稿者判定は親ドキュメントの
+//       uid を get() で引く。口コミ本体を消す前に投票を片付ける順序でのみ
+//       機能する（親が消えた後は get() が失敗し、従来どおり不可）。
+//   (b) feedback/{feedbackId}：投稿者本人による自分の連絡の読み取りと
+//       削除を許可（アカウント削除時に自分の連絡履歴も消せるように）。
+//       更新（対応済み切替）は従来どおり管理者のみ。
+//   v7 の内容はそのまま維持。
+//   オーナーの作業：このルールをコンソールで公開するだけ。
+//
+// v7（2026-11-30・第35弾）：運営機能の拡張のために、v6 へ4つ追加。
+//   (a) users の update：管理者は他人のドキュメントについて、変更される
+//       キーが role だけのとき（管理者権限の付与・解除）に限り更新可。
+//       それ以外は従来どおり本人のみ。
+//   (b) announce/{docId}：お知らせ。閲覧はログイン中なら可、書き込みは
+//       管理者のみ（配信・取り下げ）。
+//   (c) adminLogs/{logId}：管理者の操作ログ（口コミ削除の記録）。
+//       作成・閲覧は管理者のみ、更新・削除は不可。
+//   (d) feedback/{feedbackId}：運営への連絡・要望。作成はログイン中で
+//       データの uid が自分自身のときのみ、閲覧・更新・削除は管理者のみ。
+//   v6 の内容（自分の状態の同期・「参考になった」を含む）はそのまま維持。
+//   オーナーの作業：このルールをコンソールで公開するだけ。
+//   （管理者フラグ role: "admin" はアプリ内のユーザー検索からも付け外し
+//    できるようになった。従来の手作業の方法は ADMIN-SETUP.md を参照。）
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // 管理者判定：自分の users/{uid} に role == "admin" がある場合のみ true。
+    // ドキュメントが無い・role フィールドが無い場合は false。
+    function isAdmin() {
+      return request.auth != null
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('role', '') == 'admin';
+    }
+
+    // ユーザープロフィール（検索・QR用に公開する情報だけを置く）
+    match /users/{userId} {
+      allow read: if request.auth != null;
+      allow create, delete: if request.auth != null && request.auth.uid == userId;
+      // v7：管理者は他人の role だけを変更できる（権限の付与・解除）。
+      // diff().affectedKeys() が ['role'] のみの場合に限るため、名前や
+      // 所属など他のフィールドは管理者でも書き換えられない。
+      allow update: if (request.auth != null && request.auth.uid == userId)
+        || (isAdmin()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['role']))
+        // v9：管理者は他人の badge だけも変更できる（ブルーバッジの
+        // 付与 = badge: "blue"、解除 = フィールド削除）。
+        || (isAdmin()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['badge']));
+
+      // 友だちリスト：原則は本人のみ読み書き可。
+      // 例外：ドキュメントIDが「自分自身のuid」の場合に限り、相手のリストへの
+      // 作成・削除を許可する（承認時の相互追加／解除時の相互削除のため）。
+      match /friends/{friendId} {
+        allow read, write: if request.auth != null && request.auth.uid == userId;
+        allow create, delete: if request.auth != null && request.auth.uid == friendId;
+      }
+
+      // 届いた友だち申請：作成は申請者本人（ドキュメントID＝申請者のuid）のみ。
+      // 読み取りは受信者本人のみ。削除は受信者本人と申請者本人（取り消し）が可。
+      match /requests/{fromId} {
+        allow create: if request.auth != null && request.auth.uid == fromId;
+        allow read: if request.auth != null && request.auth.uid == userId;
+        allow delete: if request.auth != null
+          && (request.auth.uid == userId || request.auth.uid == fromId);
+      }
+
+      // 自分が送った申請のマーカー：本人のみ読み書き可。
+      // 例外：マーカーの相手（ドキュメントID＝自分）による削除だけ許可する
+      // （承認・拒否した側が、申請者のマーカーを消せるようにするため）。
+      match /sent/{targetId} {
+        allow read, write: if request.auth != null && request.auth.uid == userId;
+        allow delete: if request.auth != null && request.auth.uid == targetId;
+      }
+
+      // 自分の非公開状態（第27弾）：時間割・課題・予定・出欠・履修登録
+      // メモの端末間同期用。
+      // v9（第53弾）：管理者に限り「取得（get）」のみ許可する（共有オフの
+      // 時間割を運営が確認するため）。一覧取得（list）と書き込みは
+      // 従来どおり本人のみ。
+      match /private/{docId} {
+        allow get: if (request.auth != null && request.auth.uid == userId) || isAdmin();
+        allow list, write: if request.auth != null && request.auth.uid == userId;
+      }
+
+      // 日次アクティブ記録と使用時間（v11 で新設）：ログインした日に
+      // users/{uid}/activity/{YYYY-MM-DD} へ、その日の記録（ts）と
+      // 前面で使った合計秒数（sec）を本人が1日1ドキュメントで記録する。
+      // 読み取りは本人と管理者（管理ダッシュボード「利用状況」の集計用）。
+      // 書き込みは本人のみ（管理者でも他人の記録は書けない）。
+      match /activity/{dayId} {
+        allow read: if (request.auth != null && request.auth.uid == userId) || isAdmin();
+        allow write: if request.auth != null && request.auth.uid == userId;
+      }
+    }
+
+    // 授業レビュー（全員で共有）：閲覧はログイン中のみ。
+    // 作成は投稿データの uid が自分自身のときのみ。更新・削除は自分の投稿のみ
+    // （更新で uid を他人に付け替えることも不可）。
+    // v5：削除は管理者（role == "admin"）も可（不適切な口コミのモデレーション用）。
+    match /reviews/{reviewId} {
+      allow read: if request.auth != null;
+      allow create: if request.auth != null
+        && request.auth.uid == request.resource.data.uid;
+      allow update: if request.auth != null
+        && request.auth.uid == resource.data.uid
+        && request.auth.uid == request.resource.data.uid;
+      allow delete: if request.auth != null
+        && (request.auth.uid == resource.data.uid || isAdmin());
+
+      // 「参考になった」の投票（第27弾）：1人1票をドキュメントで表す。
+      // 閲覧（件数の集計含む）はログイン中なら可。作成・削除は投票者
+      // 本人のみ。更新は不可。
+      match /helpful/{voterId} {
+        allow read: if request.auth != null;
+        allow create: if request.auth != null && request.auth.uid == voterId;
+        // v8：削除は投票者本人に加え、その口コミの投稿者本人も可
+        // （アカウント削除時に、自分の口コミへついた投票を片付けるため）。
+        allow delete: if (request.auth != null && request.auth.uid == voterId)
+          || (request.auth != null
+            && get(/databases/$(database)/documents/reviews/$(reviewId)).data.uid == request.auth.uid);
+        allow update: if false;
+      }
+    }
+
+    // お知らせ（第35弾）：最新のお知らせは announce/current の1件。
+    // 閲覧はログイン中なら可。書き込み（配信・取り下げ）は管理者のみ。
+    match /announce/{docId} {
+      allow read: if request.auth != null;
+      allow write: if isAdmin();
+    }
+
+    // 管理者の操作ログ（第35弾）：口コミ削除の記録。
+    // 作成・閲覧は管理者のみ。改ざん防止のため更新・削除は不可。
+    match /adminLogs/{logId} {
+      allow create, read: if isAdmin();
+      allow update, delete: if false;
+    }
+
+    // 運営への連絡・要望（第35弾）：作成はログイン中で、データの uid が
+    // 自分自身のときのみ。閲覧・更新（対応済み切替）・削除は管理者のみ。
+    match /feedback/{feedbackId} {
+      allow create: if request.auth != null
+        && request.resource.data.uid == request.auth.uid;
+      // v8：読み取りと削除は、投稿者本人（自分の連絡のみ）も可
+      // （アカウント削除時に自分の連絡履歴を列挙・削除するため）。
+      allow read: if isAdmin()
+        || (request.auth != null && resource.data.uid == request.auth.uid);
+      allow update: if isAdmin();
+      allow delete: if isAdmin()
+        || (request.auth != null && resource.data.uid == request.auth.uid);
+    }
+
+    // 大学横断ポータル用集計（v11 で明記。2026-12-07 コンソール公開分と同一）：
+    // summary は集計値だけ（個人情報なし）を置くため読み取りは全員可、
+    // 書き込みは管理者のみ。counters は初回起動の台数カウント
+    // （installs の加算のみの作成・更新）を誰でも可とし、それ以外の
+    // 変更・削除は不可。読み取りは管理者のみ。
+    match /stats/summary {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+    match /stats/counters {
+      allow read: if isAdmin();
+      allow create, update: if request.resource.data.keys().hasOnly(['installs']);
+      allow delete: if false;
+    }
+
+    // それ以外は全部拒否
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
