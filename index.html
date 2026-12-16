@@ -7526,6 +7526,15 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
         { bldg: "36", lat: 35.66213, lon: 139.70735, r: 155 },
         { bldg: "37", lat: 35.66330, lon: 139.70870, r: 165 },
         { bldg: "38", lat: 35.66377, lon: 139.70719, r: 180 },
+        /* master64-north: 17号館北側の継ぎ目を塞ぐ追加円。建物円
+           37・38の間の北側アプローチ（キャンパス北縁の内側）を
+           覆う。和集合の北限は建物円38の既存北限（緯度35.66539
+           相当）を超えない範囲に収め、北側の公道は含めない
+           （数値検証済み: 35.6656,139.7087 は精度35mで "out"、
+           それ以上でも "unknown" 止まりで "in" にはならない）。
+           フェンス被覆も再検証済み: campus-north フェンスが
+           内包する（中心間106m＋半径120m ≦ 480m） */
+        { bldg: "n1", lat: 35.66420, lon: 139.70830, r: 120 },
         { bldg: "2", lat: 35.66105, lon: 139.70903, r: 105 },
         { bldg: "3", lat: 35.66222, lon: 139.71162, r: 120 },
         /* ---- 相模原キャンパス（公式19棟、OSM フットプリント由来） ---- */
@@ -7900,7 +7909,32 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
         return presenceState;
       }
       function presenceSave(){
-        try { localStorage.setItem(PRESENCE_KEY, JSON.stringify(presenceState)); } catch (e) {}
+        /* master64-retain: 保存失敗（容量超過など）で未判定の証拠を
+           黙って失わない。ネイティブ側の保留バッファは読み取りの
+           時点で消えるため、このジャーナルが証拠の最後の控えに
+           なる。失敗したら古い過去バケットから間引いて再試行し、
+           それでも駄目なら過去バケットの ev を間引いてもう一度
+           試す。今日のバケットと新しい過去日は最後まで残す */
+        try { localStorage.setItem(PRESENCE_KEY, JSON.stringify(presenceState)); return; } catch (e) {}
+        try {
+          var p = presenceState;
+          if (p && p.past){
+            var days = Object.keys(p.past).sort();
+            while (days.length > 7) delete p.past[days.shift()];
+          }
+          localStorage.setItem(PRESENCE_KEY, JSON.stringify(p));
+          return;
+        } catch (e) {}
+        try {
+          var p2 = presenceState;
+          if (p2 && p2.past){
+            for (var k in p2.past){
+              var b = p2.past[k];
+              if (b && Array.isArray(b.ev) && b.ev.length > 32) b.ev = b.ev.slice(0, 16).concat(b.ev.slice(-16));
+            }
+          }
+          localStorage.setItem(PRESENCE_KEY, JSON.stringify(p2));
+        } catch (e) {}
       }
       function presenceForToday(){
         var p = presenceLoad();
@@ -7928,20 +7962,37 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
         }
         return GEO_CIRCLES;
       }
-      /* 精度つき分類: "in" = 誤差円ごと判定円の中に収まる（確実に
-         キャンパス内）、"out" = 誤差を差し引いても全ての判定円の
-         外（確実に外）、それ以外は "unknown" として presence には
-         使わない。粗い測位を黙って捨てず、確実な場合だけ使う。 */
+      /* 精度つき分類（master64-fixclass: 段階ルールへ変更）。
+         従来の規則は "in" = 誤差円ごと判定円に完全内包される
+         ときだけで、屋内の実測位（精度65〜200m）は中心が建物内
+         でも大半が "unknown" として証拠から落ちていた（建物円
+         37の中心でも精度200mは "unknown"、北側ゲート付近では
+         精度35mでも "unknown"）。新しい規則:
+         - "in": 測位の中心が判定和集合の内側にあり、かつ精度が
+           GEO_FIX_ACC_MAX（300m）以下のとき。または従来どおり
+           誤差円が完全内包される場合（大きな中心円での粗い
+           測位など、従来 "in" だったものを落とさないため）。
+         - "out": 最も近い判定円の縁からでも精度より遠く外側。
+           これは従来の "out" と完全に同じ条件で、欠席側の証拠
+           （離脱・不在）の厳しさは一切変えていない。
+         - それ以外は "unknown"（証拠にしない）。
+         中心が和集合の外にある測位は、精度がどれだけ大きくても
+         "in" にはならない（表参道交差点・青山一丁目駅のような
+         明確に圏外の場所が証拠化されることはない。数値検証済み） */
+      var GEO_FIX_ACC_MAX = 300;
       function geoFixClass(lat, lon, acc){
         var a = (typeof acc === "number" && acc >= 0) ? acc : 0;
         var cs = geoCircles();
-        var allOut = true;
+        var edge = Infinity; /* 最寄りの判定円の縁までの距離（中心が内側なら負） */
         for (var i = 0; i < cs.length; i++){
           var d = geoDistanceM(lat, lon, cs[i].lat, cs[i].lon);
-          if (d + a <= cs[i].r) return "in";
-          if (d - a <= cs[i].r) allOut = false;
+          if (d + a <= cs[i].r) return "in"; /* 完全内包（従来の "in"） */
+          var e = d - cs[i].r;
+          if (e < edge) edge = e;
         }
-        return allOut ? "out" : "unknown";
+        if (edge <= 0 && a <= GEO_FIX_ACC_MAX) return "in"; /* 中心が内側＋精度が上限内 */
+        if (edge > a) return "out";
+        return "unknown";
       }
       /* master59-absenttrust: 証拠時刻の記録（欠席判定の信頼条件用）。
          その日に分類できた測位・モニターイベントの時刻を残す。
@@ -7951,7 +8002,12 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
         if (!Array.isArray(p.ev)) p.ev = [];
         if (p.ev.length && p.ev[p.ev.length - 1] === t) return;
         p.ev.push(t);
-        if (p.ev.length > 256) p.ev.splice(0, p.ev.length - 256); /* master63-retro: 未判定の証拠時刻を早々に落とさないよう上限を拡大 */
+        /* master64-retain: 上限超過時の間引きは中間からにする。
+           従来の「先頭から捨てる」では、その日の最も早い証拠
+           （＝授業開始時刻以前の証拠で、欠席判定の信頼条件の
+           根拠になるもの）から消えてしまった。先頭64件（最も
+           早い証拠）と末尾側（最新の証拠）を残す */
+        if (p.ev.length > 256) p.ev.splice(64, p.ev.length - 256);
       }
       function notePresenceFix(lat, lon, acc, t){
         if (typeof t !== "number" || !(t > 0)) t = Date.now();
@@ -7993,7 +8049,7 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
             if (!Array.isArray(p.stays)) p.stays = [];
             var dupStay = false;
             for (var si = 0; si < p.stays.length; si++){ if (p.stays[si].from === p.since && p.stays[si].to === t) dupStay = true; }
-            if (!dupStay){ p.stays.push({ from: p.since, to: t }); if (p.stays.length > 32) p.stays.splice(0, p.stays.length - 32); }
+            if (!dupStay){ p.stays.push({ from: p.since, to: t }); if (p.stays.length > 300) p.stays.splice(0, p.stays.length - 300); } /* master64-retain: 上限32では、終了中に溜まった入退場を1回の回収で取り込むと未判定の早い滞在から捨てられた。ネイティブ保留バッファ500件（最大250区間）を1回で受けても捨てない上限にする */
           }
         }
       }
@@ -8151,7 +8207,7 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
             if (!Array.isArray(p.stays)) p.stays = [];
             var dupStay = false;
             for (var si = 0; si < p.stays.length; si++){ if (p.stays[si].from === p.since && p.stays[si].to === ts) dupStay = true; }
-            if (!dupStay){ p.stays.push({ from: p.since, to: ts }); if (p.stays.length > 32) p.stays.splice(0, p.stays.length - 32); }
+            if (!dupStay){ p.stays.push({ from: p.since, to: ts }); if (p.stays.length > 300) p.stays.splice(0, p.stays.length - 300); } /* master64-retain: notePresenceInto と同じ上限（32→300） */
           }
         }
         presenceSave();
@@ -8259,7 +8315,10 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
            2026-12-09 追加）は GEO_CAMPUS2 の中心に置き、中心500m円
            ＋建物円 t1〜t19 の全てを1円で内包する（半径＝500＋40＝
            540m）。導出と検証: scratch-sagfence/fence_calc_sag.py
-           （GEO_BLDGS を変えたら再検証すること）。 */
+           （GEO_BLDGS を変えたら再検証すること）。
+           master64-north で建物円 n1 を追加した際も再検証済み:
+           n1 は campus-north フェンスに完全に内包される
+           （中心間距離106m＋n1半径120m ≦ フェンス半径480m）。 */
         { id: "campus-center", lat: 35.6611,  lon: 139.7106, radiusM: 390 },
         { id: "campus-north",  lat: 35.66330, lon: 139.70870, radiusM: 480 },
         { id: "campus-south",  lat: 35.65964, lon: 139.70850, radiusM: 410 },
@@ -8349,7 +8408,7 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
             try { for (var i = 0; i < fixes.length; i++) handleFenceFix(fixes[i]); }
             finally { presenceBatchDepth--; }
             judgeRecentWithDetail(); /* master59-detailgate + master63-retro: 保存プレゼンス経路は詳細（計画回数）を読んでから、保持している全日分を判定する */
-          }, function(){});
+          }, function(){ judgeRecentWithDetail(); }); /* master64-retrojudge: 回収自体が失敗しても、ジャーナルに残っている未判定の証拠はこの起動で判定する（次回起動まで先送りしない） */
         } catch (e) {}
       }
       /* master56-attwake: 起動時フォールバック。入場イベント自体が
@@ -8411,6 +8470,13 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
             }
           }, function(){
             nativeGeoStarting = false;
+            /* master64-retrojudge: フェンス登録が失敗した起動でも、
+               保留バッファの回収と保持全日の遡及判定は試みる
+               （登録失敗は「これからの監視が無い」ことであって、
+               既に溜まっている証拠の判定まで止める理由には
+               ならない） */
+            try { drainPendingFenceFixes(plugin); } catch (e) {}
+            try { judgeRecentWithDetail(); } catch (e) {}
           });
         } catch (e) { nativeGeoStarting = false; }
       }
