@@ -18,7 +18,7 @@ import UIKit
 ///   never decides attendance by itself.
 /// - Coordinates are used for that single judgement only. Until the JS
 ///   side collects them, pending fixes are buffered on-device in
-///   UserDefaults (master55; capped at 20) so an entry taken while the
+///   UserDefaults (master55; capped at 200 since master63) so an entry taken while the
 ///   app was terminated is not lost; they are never sent anywhere and
 ///   are cleared as soon as JS drains them.
 /// - `startUpdatingLocation` is never called anywhere in this plugin.
@@ -115,7 +115,7 @@ public class CampusFencePlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
 
     /// Fixes that arrived while no JS listener was attached yet
     /// (terminated-app relaunch). Persisted in UserDefaults
-    /// (master55), capped at 20, until JS drains them.
+    /// (master55), capped at 200 (master63), until JS drains them.
     private var pendingFixes: [PluginCallResultData] = []
     private var pendingLoaded = false
 
@@ -132,8 +132,8 @@ public class CampusFencePlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
     private func bufferFix(_ fix: PluginCallResultData) {
         loadPendingFixesIfNeeded()
         pendingFixes.append(fix)
-        if pendingFixes.count > 20 {
-            pendingFixes.removeFirst(pendingFixes.count - 20)
+        if pendingFixes.count > 200 {
+            pendingFixes.removeFirst(pendingFixes.count - 200)
         }
         persistPendingFixes()
     }

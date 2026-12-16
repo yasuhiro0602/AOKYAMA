@@ -7864,10 +7864,39 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
       var PRESENCE_KEY = "aoyama-mikata-presence-v1";
       var presenceState = null;
       var presenceBatchDepth = 0; /* 回収バッチ処理中は判定を最後に1回だけ行う（入場→離脱の順序が逆転して誤記録しないため） */
+      /* master63-retro: 過去日のジャーナル保持（上智 round61 の
+         14日ルックバックに対応する青学側の形）。従来は日付が
+         変わると前日の証拠を破棄していたため、数日アプリを
+         開かなかった日の出席は二度と判定されなかった。過去日は
+         past バケットに移して保持し、保持は14日窓・日ごとの
+         上限（stays 32件・ev 256件）で有界に保つ */
+      var PRESENCE_LOOKBACK_DAYS = 14;
+      function presenceDayFloor(){
+        var d = new Date(); d.setHours(0, 0, 0, 0);
+        d.setDate(d.getDate() - PRESENCE_LOOKBACK_DAYS);
+        return dateStrOf(d);
+      }
+      function presenceDateInWindow(ds){
+        return typeof ds === "string" && ds <= todayStr() && ds >= presenceDayFloor();
+      }
+      function presencePrunePast(p){
+        if (!p.past || typeof p.past !== "object") p.past = {};
+        var floor = presenceDayFloor();
+        for (var k in p.past){ if (k < floor) delete p.past[k]; }
+      }
+      function presenceBucketFor(ds, create){
+        var p = presenceLoad();
+        if (ds === p.date) return p; /* ライブ日（今日とは限らない）のバケットはトップレベル自体 */
+        if (!p.past || typeof p.past !== "object") p.past = {};
+        var b = p.past[ds];
+        if (!b && create){ b = { since: null, leftAt: null, lastOn: null, stays: [], evidence: false, ev: [] }; p.past[ds] = b; }
+        return b || null;
+      }
       function presenceLoad(){
         if (presenceState) return presenceState;
         try { presenceState = JSON.parse(localStorage.getItem(PRESENCE_KEY) || "null"); } catch (e) { presenceState = null; }
         if (!presenceState || typeof presenceState !== "object") presenceState = { date: "", since: null, leftAt: null, lastOn: null, stays: [], ev: [] };
+        if (!presenceState.past || typeof presenceState.past !== "object") presenceState.past = {};
         return presenceState;
       }
       function presenceSave(){
@@ -7876,7 +7905,18 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
       function presenceForToday(){
         var p = presenceLoad();
         var ds = todayStr();
-        if (p.date !== ds){ p.date = ds; p.since = null; p.leftAt = null; p.lastOn = null; p.stays = []; p.evidence = false; p.ev = []; presenceSave(); }
+        if (p.date !== ds){
+          /* master63-retro: 前日分は破棄せず past へアーカイブする
+             （証拠が何か残っている日だけ）。判定は回収・tick の
+             機会に judgePresenceRecent が過去日分も行う */
+          if (p.date && (p.since !== null || p.leftAt !== null || (Array.isArray(p.stays) && p.stays.length) || (Array.isArray(p.ev) && p.ev.length) || p.evidence)){
+            if (!p.past || typeof p.past !== "object") p.past = {};
+            p.past[p.date] = { since: p.since, leftAt: p.leftAt, lastOn: p.lastOn, stays: Array.isArray(p.stays) ? p.stays : [], evidence: !!p.evidence, ev: Array.isArray(p.ev) ? p.ev : [] };
+          }
+          p.date = ds; p.since = null; p.leftAt = null; p.lastOn = null; p.stays = []; p.evidence = false; p.ev = [];
+          presencePrunePast(p);
+          presenceSave();
+        }
         return p;
       }
       var GEO_CIRCLES = null;
@@ -7911,14 +7951,32 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
         if (!Array.isArray(p.ev)) p.ev = [];
         if (p.ev.length && p.ev[p.ev.length - 1] === t) return;
         p.ev.push(t);
-        if (p.ev.length > 64) p.ev.splice(0, p.ev.length - 64);
+        if (p.ev.length > 256) p.ev.splice(0, p.ev.length - 256); /* master63-retro: 未判定の証拠時刻を早々に落とさないよう上限を拡大 */
       }
       function notePresenceFix(lat, lon, acc, t){
         if (typeof t !== "number" || !(t > 0)) t = Date.now();
-        if (dateStrOf(new Date(t)) !== todayStr()) return; /* 別日の測位は持ち越さない */
+        var ds = dateStrOf(new Date(t));
+        if (ds > todayStr()) return; /* 未来の測位は使わない */
         var cls = geoFixClass(lat, lon, acc);
         if (cls === "unknown") return;
-        var p = presenceForToday();
+        if (ds === todayStr()){
+          notePresenceInto(presenceForToday(), cls, t);
+          presenceSave();
+          if (!presenceBatchDepth) judgePresence();
+          return;
+        }
+        /* master63-retro: 過去日の測位は捨てず、その日のバケットへ
+           取り込んで、その日を遡及判定する（14日窓内のみ）。従来は
+           「別日の測位は持ち越さない」で一律に捨てており、数日
+           開かなかった日の出席が永遠に判定されなかった */
+        if (!presenceDateInWindow(ds)) return;
+        var pb = presenceBucketFor(ds, true);
+        if (!pb) return;
+        notePresenceInto(pb, cls, t);
+        presenceSave();
+        if (!presenceBatchDepth) judgePresenceForDate(ds);
+      }
+      function notePresenceInto(p, cls, t){
         p.evidence = true; /* master56-attwake: その日、分類済み測位が届いた＝仕組みが動いていた証拠（欠席判定の前提） */
         presencePushEv(p, t); /* master59-absenttrust: 証拠の時刻も残す（開始時刻以前の証拠だけが欠席判定の根拠になる） */
         if (cls === "in"){
@@ -7935,17 +7993,31 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
             if (!Array.isArray(p.stays)) p.stays = [];
             var dupStay = false;
             for (var si = 0; si < p.stays.length; si++){ if (p.stays[si].from === p.since && p.stays[si].to === t) dupStay = true; }
-            if (!dupStay){ p.stays.push({ from: p.since, to: t }); if (p.stays.length > 8) p.stays.splice(0, p.stays.length - 8); }
+            if (!dupStay){ p.stays.push({ from: p.since, to: t }); if (p.stays.length > 32) p.stays.splice(0, p.stays.length - 32); }
           }
         }
-        presenceSave();
-        if (!presenceBatchDepth) judgePresence();
       }
       function judgePresence(){
         if (!geoEnabled) return;
         var p = presenceLoad();
-        var ds = todayStr();
-        if (!p || p.date !== ds) return;
+        if (!p || p.date !== todayStr()) return;
+        judgePresenceDay(todayStr(), p);
+      }
+      /* master63-retro: 日付を指定して判定する入口と、保持している
+         全日（今日＋過去バケット）を判定する sweep。本体は
+         judgePresenceDay（旧 judgePresence の中身を日付引数化） */
+      function judgePresenceForDate(ds){
+        if (!geoEnabled) return;
+        var b = presenceBucketFor(ds, false);
+        if (b) judgePresenceDay(ds, b);
+      }
+      function judgePresenceRecent(){
+        if (!geoEnabled) return;
+        var p = presenceForToday(); /* 日付跨ぎのアーカイブを先に行う */
+        judgePresence();
+        if (p && p.past) for (var rds in p.past) judgePresenceForDate(rds);
+      }
+      function judgePresenceDay(ds, p){
         /* master56-attwake: 最終仕様（2026-12-14確定）— 判定基準は
            各コマの「開始時刻」の一点。開始時刻にキャンパス内に
            いた（入場 <= 開始 < 退出、または退出前で滞在中）ら出席、
@@ -8007,11 +8079,13 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
          揃って初めて正しくなる）。読み込みが終わるまで判定しない
          が、証拠はジャーナルに残っているので失われない。全て
          読み込み済みなら同期で即座に done を呼ぶ */
-      function ensureTodayDetails(done){
+      function ensureTodayDetails(done){ ensureDetailsForDate(todayStr(), done); }
+      /* master63-retro: 日付指定版（過去日の遡及判定でも計画回数
+         ガードが正しくなるよう、その日の科目詳細を先に読む） */
+      function ensureDetailsForDate(ds, done){
         var finished = false;
         var finish = function(){ if (finished) return; finished = true; if (done) done(); };
         if (typeof __ensureDetail !== "function" || typeof __detailReady !== "function"){ finish(); return; }
-        var ds = todayStr();
         var date = parseDateStr(ds);
         if (!date || !isClassDay(date)){ finish(); return; }
         var dow = (date.getDay() + 6) % 7;
@@ -8038,6 +8112,18 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
       function judgePresenceWithDetail(){
         ensureTodayDetails(function(){ judgePresence(); });
       }
+      /* master63-retro: 保持している全日分（今日＋過去バケット）を、
+         日ごとの詳細読み込みを済ませてから判定する（ドレイン完了時
+         の入口。上智 round61 のドレイン時・日ごと判定に対応） */
+      function judgeRecentWithDetail(){
+        if (!geoEnabled) return;
+        var p = presenceForToday();
+        var dates = [todayStr()];
+        if (p && p.past) for (var ds in p.past) dates.push(ds);
+        var pending = dates.length;
+        var step = function(){ if (--pending <= 0) judgePresenceRecent(); };
+        dates.forEach(function(d){ ensureDetailsForDate(d, step); });
+      }
       /* master59-clmon: CLMonitor（iOS 17+）のイベントをジャーナル
          へ取り込む。座標が無いイベントなので、入場は滞在の開始
          証拠として、退場は滞在の終了＋「外にいた」証拠として、
@@ -8046,8 +8132,14 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
          化けて、区別が落ちていた） */
       function noteMonitorEvent(ts, isEntry){
         if (typeof ts !== "number" || !(ts > 0)) return;
-        if (dateStrOf(new Date(ts)) !== todayStr()) return; /* 別日のイベントは持ち越さない */
-        var p = presenceForToday();
+        var evDate = dateStrOf(new Date(ts));
+        if (evDate > todayStr()) return; /* 未来のイベントは使わない */
+        /* master63-retro: 過去日のイベントも、その日のバケットへ
+           取り込んでその日を判定する（14日窓内のみ）。従来は当日
+           以外を一律に捨てていた */
+        if (evDate !== todayStr() && !presenceDateInWindow(evDate)) return;
+        var p = (evDate === todayStr()) ? presenceForToday() : presenceBucketFor(evDate, true);
+        if (!p) return;
         presencePushEv(p, ts);
         if (isEntry){
           if (p.leftAt !== null && ts > p.leftAt){ p.since = ts; p.leftAt = null; }
@@ -8059,11 +8151,11 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
             if (!Array.isArray(p.stays)) p.stays = [];
             var dupStay = false;
             for (var si = 0; si < p.stays.length; si++){ if (p.stays[si].from === p.since && p.stays[si].to === ts) dupStay = true; }
-            if (!dupStay){ p.stays.push({ from: p.since, to: ts }); if (p.stays.length > 8) p.stays.splice(0, p.stays.length - 8); }
+            if (!dupStay){ p.stays.push({ from: p.since, to: ts }); if (p.stays.length > 32) p.stays.splice(0, p.stays.length - 32); }
           }
         }
         presenceSave();
-        if (!presenceBatchDepth) judgePresence();
+        if (!presenceBatchDepth){ if (evDate === todayStr()) judgePresence(); else judgePresenceForDate(evDate); }
       }
       /* master59-clmon: CLMonitor の保存レコードとの照合（上智
          round55 reconcileMonitorState の移植）。アプリ終了中に
@@ -8084,14 +8176,18 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
             if (!res) return;
             var ts = (typeof res.time === "number") ? res.time : 0;
             if (!ts) return;
-            if (dateStrOf(new Date(ts)) !== todayStr()) return;
+            /* master63-retro: 14日窓内のイベントは、その日の分として
+               取り込む（上智 round61 の reconcile 拡張に対応）。
+               従来は当日以外のイベントを捨てていた */
+            var evDs = dateStrOf(new Date(ts));
+            if (evDs > todayStr() || !presenceDateInWindow(evDs)) return;
             if (res.state !== "satisfied" && res.state !== "unsatisfied") return;
             var isEntry = res.state === "satisfied";
             var key = "mikata-clmon-reconciled-v1::" + (window.__fsUid || "guest");
             var seen = 0;
             try { seen = parseInt(localStorage.getItem(key) || "0", 10) || 0; } catch (e) {}
             if (ts <= seen) return;
-            ensureTodayDetails(function(){
+            ensureDetailsForDate(evDs, function(){
               try { localStorage.setItem(key, String(ts)); } catch (e) {}
               noteMonitorEvent(ts, isEntry);
               /* 現在のプレゼンス状態も最新化しておく（保存プレゼンス回収） */
@@ -8108,7 +8204,7 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
          （master58 の6秒1回だけでは届かなかったケースの回収） */
       var presenceLateRetries = 0;
       function presenceLatePass(plugin){
-        try { drainPendingFenceFixes(plugin); judgePresence(); } catch (e) {}
+        try { drainPendingFenceFixes(plugin); judgePresenceRecent(); } catch (e) {} /* master63-retro: 遅延パスでも保持している全日を判定 */
         var p = presenceLoad();
         var has = !!(p && p.date === todayStr() && (p.evidence || (Array.isArray(p.ev) && p.ev.length)));
         if (!has && presenceLateRetries < 3){
@@ -8121,6 +8217,13 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
         if (!geoEnabled) return;
         judgePresence(); /* master55-attfix: 前面復帰・定期の処理機会に presence を再判定する */
         if (Date.now() - geoLastCheck < 4 * 60 * 1000) return;
+        /* master63-tickdrain: 定期 tick でもネイティブ側に保存された
+           プレゼンス（保留中 fix バッファ）を回収してから判定する
+           （上智 round61 の tick → processStoredPresence に対応。
+           青学ではバッファ回収が drainPendingFenceFixes で、回収の
+           完了時に全日判定まで連鎖する） */
+        var fp = campusFencePlugin();
+        if (fp) drainPendingFenceFixes(fp);
         geoFetchPosition(false);
       }
       function geoBootCheck(){
@@ -8245,7 +8348,7 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
             presenceBatchDepth++;
             try { for (var i = 0; i < fixes.length; i++) handleFenceFix(fixes[i]); }
             finally { presenceBatchDepth--; }
-            judgePresenceWithDetail(); /* master59-detailgate: 保存プレゼンス経路は詳細（計画回数）を読んでから判定する */
+            judgeRecentWithDetail(); /* master59-detailgate + master63-retro: 保存プレゼンス経路は詳細（計画回数）を読んでから、保持している全日分を判定する */
           }, function(){});
         } catch (e) {}
       }
