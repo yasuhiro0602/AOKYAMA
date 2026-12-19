@@ -4581,6 +4581,10 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
             <div class="appbar"><button class="abar-btn" id="rev-one-back" type="button" aria-label="授業ページへ戻る"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><div class="tk2-bar-title">レビュー詳細</div><button class="abar-btn" type="button" style="visibility:hidden" aria-hidden="true" tabindex="-1"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button></div>
             <div class="rev-wrap" id="rev-one-body"></div>
           </div>
+          <div class="screen view" id="view-blocked">
+            <div class="appbar"><button class="abar-btn" id="blocked-back" type="button" aria-label="マイページへ戻る"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><div class="tk2-bar-title">ブロックしたユーザー</div><button class="abar-btn" type="button" style="visibility:hidden" aria-hidden="true" tabindex="-1"><svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button></div>
+            <div class="rev-wrap" id="blocked-body"></div>
+          </div>
           <div class="screen view" id="view-admin">
             <div class="appbar"><button class="abar-btn" id="adm-back" type="button" aria-label="マイページへ戻る"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><div class="tk2-bar-title">口コミ管理</div><button class="abar-btn" type="button" style="visibility:hidden" aria-hidden="true" tabindex="-1"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button></div>
             <div class="rev-wrap" id="adm-body"></div>
@@ -4634,6 +4638,94 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
               <div id="annd-linkwrap"></div>
             </div>
           </div>
+<script id="ugc-safety">
+          /* master70 (Guideline 1.2): UGC安全対策モジュール。
+             - __ugcCheck(text): 投稿前の簡易フィルタ（暴言・性的・差別的
+               表現、URL、勧誘文句）。空白除去＋全角英数字の半角化をして照合。
+             - __ugcBlock: ブロック一覧。端末 localStorage が即時の正で、
+               ログイン中は users/{uid}/private/blocked へ同期する。
+               ブロックしたユーザーの口コミは取り込み・再構築で表示から
+               外れる（即時非表示）。 */
+          (function(){
+            var BLOCK_LS = "mikata-blocked-users-v1";
+            var WORDS = ["死ね","しね","殺す","殺害","ころす","バカ","ばか","アホ","あほ","馬鹿","カス","クズ","うざい","ウザい","キモい","きもい","きしょい","消えろ","てめえ","チンコ","ちんこ","マンコ","まんこ","セックス","せっくす","援交","出会い系","パパ活","詐欺","儲かる","稼げる","副業で","line追加","http://","https://","www."];
+            function norm(t){ return String(t || "").replace(/[\s　]+/g, "").replace(/[Ａ-Ｚａ-ｚ０-９]/g, function(ch){ return String.fromCharCode(ch.charCodeAt(0) - 0xFEE0); }).toLowerCase(); }
+            window.__ugcCheck = function(text){
+              var n = norm(text);
+              for (var i = 0; i < WORDS.length; i++){ if (n.indexOf(norm(WORDS[i])) !== -1) return { ok: false, hit: WORDS[i] }; }
+              return { ok: true };
+            };
+            function readLS(){ try { var v = JSON.parse(localStorage.getItem(BLOCK_LS) || "[]"); return Array.isArray(v) ? v.filter(function(x){ return x && x.uid; }) : []; } catch (e) { return []; } }
+            function writeLS(list){ try { localStorage.setItem(BLOCK_LS, JSON.stringify(list)); } catch (e) {} }
+            var mem = null;
+            function list(){
+              if (mem) return mem;
+              mem = readLS();
+              var srv = window.__fbBlockedUsers;
+              if (Array.isArray(srv)){
+                var seen = {}; mem.forEach(function(x){ seen[x.uid] = 1; });
+                srv.forEach(function(x){ if (x && x.uid && !seen[x.uid]) mem.push(x); });
+                writeLS(mem);
+              }
+              return mem;
+            }
+            function push(){
+              if (typeof window.__fbSetBlockedUsers === "function" && window.__fbAccount){
+                try { window.__fbSetBlockedUsers(list()); } catch (e) {}
+              }
+            }
+            window.__ugcBlock = {
+              list: function(){ return list().slice(); },
+              has: function(uid){ return !!uid && list().some(function(x){ return x.uid === uid; }); },
+              add: function(uid, username){
+                if (!uid) return;
+                var l = list();
+                if (!l.some(function(x){ return x.uid === uid; })) l.push({ uid: uid, username: username || "" });
+                mem = l; writeLS(l); push();
+              },
+              remove: function(uid){
+                mem = list().filter(function(x){ return x.uid !== uid; });
+                writeLS(mem); push();
+              },
+              syncFromServer: function(){ mem = null; list(); }
+            };
+          })();
+          </script>
+          <script id="ugc-blocked-view">
+          /* master70: マイページ「ブロックしたユーザー」の表示と解除。 */
+          (function(){
+            function showView(id){
+              document.querySelectorAll(".view").forEach(function(v){ v.classList.toggle("on", v.id === id); });
+              document.querySelectorAll(".tabbar button").forEach(function(b){ b.classList.toggle("on", b.getAttribute("data-view") === (id === "view-me" ? "view-me" : "")); });
+            }
+            function escT(t){ return String(t || "").replace(/</g, "＜"); }
+            function render(){
+              var body = document.getElementById("blocked-body");
+              if (!body) return;
+              var l = window.__ugcBlock ? window.__ugcBlock.list() : [];
+              if (!l.length){
+                body.innerHTML = '<p class="adm-note">ブロックしているユーザーはいません。口コミの詳細画面で「このユーザーをブロック」を押すと、ここに追加されます。</p>';
+                return;
+              }
+              body.innerHTML = '<div style="display:flex;flex-direction:column;gap:8px">' + l.map(function(u){
+                var name = u.username ? "@" + u.username : u.uid;
+                return '<div class="blocked-row"><span class="b-name">' + escT(name) + '</span><button type="button" class="b-un" data-unblock="' + escT(u.uid) + '">解除する</button></div>';
+              }).join("") + '</div><p class="ugc-note">ブロックを解除すると、そのユーザーの口コミが次回の読み込みから再び表示されます。</p>';
+            }
+            document.addEventListener("click", function(e){
+              var open = e.target && e.target.closest ? e.target.closest("#me-blocked-open") : null;
+              if (open){ render(); showView("view-blocked"); return; }
+              var back = e.target && e.target.closest ? e.target.closest("#blocked-back") : null;
+              if (back){ showView("view-me"); return; }
+              var un = e.target && e.target.closest ? e.target.closest("[data-unblock]") : null;
+              if (un && window.__ugcBlock){
+                window.__ugcBlock.remove(un.getAttribute("data-unblock"));
+                render();
+                if (typeof showSylToast === "function") showSylToast("ブロックを解除しました。");
+              }
+            });
+          })();
+          </script>
           <script>
           (function(){
             var LIGHT={};
@@ -4653,6 +4745,17 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
                 reviews: sorted.map(function(r){ return [r.j, r.r, r.text, r.meta]; }) };
             }
             function rebuild(){
+              /* master70 (Guideline 1.2): ブロックしたユーザーの口コミは
+                 再構築のたびに保存済み分からも除く（プロフィール画面から
+                 ブロックした場合も、次に一覧を作る時点で即時反映する）。 */
+              if (window.__ugcBlock){
+                try { window.__ugcBlock.syncFromServer(); } catch(e){}
+                var myUid70r=(window.__fbAccount && window.__fbAccount.uid) || '';
+                Object.keys(realByCode).forEach(function(cd){
+                  var st=realByCode[cd]; if (!st || !st.reviews) return;
+                  st.reviews=st.reviews.filter(function(x){ var fu=x.full && x.full.uid; return !(fu && fu!==myUid70r && window.__ugcBlock.has(fu)); });
+                });
+              }
               /* 第24弾：埋め込みサンプル（SEED）は撤去。並ぶのは実レビューが
                  ある科目だけ（realCourse は科目名・教員を科目データから取る）。 */
               COURSES=[];
@@ -4821,7 +4924,29 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
               if (full && full.grade) inf+=irow('取得した成績', esc(full.grade));
               if (full && full.tags && full.tags.length) inf+=irow('タグ', '<span class="rev-chips" style="margin-top:0">'+(Array.isArray(full.tags)? full.tags : [full.tags]).map(function(t){ return '<span class="rev-chip">'+esc(t)+'</span>'; }).join('')+'</span>');
               h+='<div class="rev-d-panel rev-one-card"><div class="rev-one-sec">授業について</div>'+inf+'</div>';
-              document.getElementById('rev-one-body').innerHTML=h;
+/* master70 (Guideline 1.2): 他人の口コミには通報とブロックを出す */
+              var myUid66=(window.__fbAccount && window.__fbAccount.uid) || '';
+              if (full && full.uid && myUid66 && full.uid!==myUid66){
+                h+='<div class="rev-d-panel rev-one-card"><div class="rev-one-sec">この口コミについて</div>'
+                  +'<div class="ugc-actions"><button type="button" class="ugc-act-btn" id="rev-one-report">通報する</button>'
+                  +'<button type="button" class="ugc-act-btn danger" id="rev-one-block">このユーザーをブロック</button></div>'
+                  +'<p class="ugc-note" id="rev-one-note">通報は運営に届きます。運営は24時間以内に確認し、必要に応じて投稿の削除などの対応を行います。ブロックすると、このユーザーの口コミはあなたには表示されなくなります。</p></div>';
+              }
+                            document.getElementById('rev-one-body').innerHTML=h;
+var rpBtn66=document.getElementById('rev-one-report'), blBtn66=document.getElementById('rev-one-block');
+              if (rpBtn66) rpBtn66.addEventListener('click', function(){
+                if (!confirm('この口コミを不適切な投稿として運営に通報しますか？')) return;
+                rpBtn66.disabled=true;
+                revReport66(c, full, (((full.line||'')+' '+(full.comment||'')).trim() || rv[2] || ''), function(ok){
+                  var nt=document.getElementById('rev-one-note');
+                  if (nt) nt.textContent= ok ? '通報しました。運営が24時間以内に確認します。' : '通報を送信できませんでした。通信環境を確認して、もう一度お試しください。';
+                  if (!ok) rpBtn66.disabled=false;
+                });
+              });
+              if (blBtn66) blBtn66.addEventListener('click', function(){
+                if (!confirm('このユーザーをブロックしますか？\nブロックすると、このユーザーの口コミはすべて表示されなくなります。')) return;
+                revBlock66(c, full);
+              });
               document.querySelectorAll('.view').forEach(function(v){ v.classList.toggle('on', v.id==='view-review-one'); });
               document.querySelectorAll('.tabbar button').forEach(function(b){ b.classList.toggle('on', b.getAttribute('data-view')==='view-review'); });
               document.getElementById('view-review-one').scrollTop=0;
@@ -4945,6 +5070,13 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
               var cb=document.getElementById('rev-form-close'); if (cb) cb.addEventListener('click', function(){ form.hidden=true; wb.hidden=false; });
               document.getElementById('rev-submit').addEventListener('click', function(){
                 var cmt=document.getElementById('rev-comment').value.trim();
+/* master70 (Guideline 1.2): 投稿前の不適切表現フィルタ */
+                var chk66=window.__ugcCheck ? window.__ugcCheck((lineVal||'')+' '+(cmt||'')) : { ok:true };
+                if (!chk66.ok){
+                  if (typeof showSylToast==='function') showSylToast('不適切な表現が含まれているため投稿できません。内容を見直してください。');
+                  else alert('不適切な表現が含まれているため投稿できません。内容を見直してください。');
+                  return;
+                }
                 var obj={ code:c.code, teacher:c.teacher, year:2026, term:'', rakutan:rate.r, juujitsu:rate.j, osusume:0, failRisk:rate.f, testDiff:rate.t, attendance:attVal, grade:gradeVal, tags:tagVals.slice(), line:lineVal, comment:cmt, fac:'', nen:'' };
                 if (window.__fbAccount && typeof window.__fbSaveReview==='function'){ try { window.__fbSaveReview(obj); } catch(e){} }
                 var store=realByCode[c.code] || (realByCode[c.code]={teacher:c.teacher, reviews:[]});
@@ -5139,6 +5271,18 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
               if (reconcile){ if (!Array.isArray(list)) return; }
               else if (!list || !list.length) return;
               var changed=false, myUid=(window.__fbAccount && window.__fbAccount.uid) || '';
+/* master70 (Guideline 1.2): ブロックしたユーザーの口コミは
+                 取り込みのたびに保存済み分からも除き、一覧・詳細・件数に
+                 一切出さない（ブロックの即時反映）。 */
+              if (window.__ugcBlock){
+                try { window.__ugcBlock.syncFromServer(); } catch(e){}
+                Object.keys(realByCode).forEach(function(cd){
+                  var st=realByCode[cd]; if (!st || !st.reviews) return;
+                  var n0=st.reviews.length;
+                  st.reviews=st.reviews.filter(function(x){ var fu=x.full && x.full.uid; return !(fu && fu!==myUid && window.__ugcBlock.has(fu)); });
+                  if (st.reviews.length!==n0) changed=true;
+                });
+              }
               if (reconcile){
                 var store0=realByCode[courseCode];
                 if (store0){
@@ -5151,6 +5295,7 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
               }
               list.forEach(function(rv){
                 if (!rv || !rv.code) return;
+                if (window.__ugcBlock && rv.uid && rv.uid!==myUid && window.__ugcBlock.has(rv.uid)) return;
                 var store=realByCode[rv.code] || (realByCode[rv.code]={teacher:rv.teacher||'', reviews:[]});
                 if (rv.teacher) store.teacher=rv.teacher;
                 var mine=!!(myUid && rv.uid===myUid) || !!rv.mine;
@@ -6870,10 +7015,33 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
                 font-size:13.5px; font-weight:900; padding:11px 14px; min-height:46px; }
               .fb-apple-btn:active{ transform:scale(.985); }
             </style>
+            <style id="ugc-safety-style">
+/* master70 (Guideline 1.2): ログイン前の規約同意とUGC安全対策の見た目 */
+.fb-terms-agree{ margin:12px 0 2px; border-radius:12px; padding:2px 4px;}
+.fb-terms-agree.need{ background:#fdeef0; outline:2px solid #c22f47; padding:10px;}
+.fb-terms-label{ display:flex; gap:9px; align-items:flex-start; font-size:12.5px; line-height:1.75; color:var(--app-sub); cursor:pointer;}
+.fb-terms-label input{ width:20px; height:20px; margin:2px 0 0; flex:0 0 auto; accent-color:var(--claret);}
+.fb-terms-label a{ color:var(--claret); font-weight:700;}
+.ugc-actions{ display:flex; gap:8px; flex-wrap:wrap; margin-top:4px;}
+.ugc-act-btn{ border:1.5px solid var(--app-line); background:var(--app-card); color:var(--app-ink); border-radius:999px; padding:9px 16px; font:inherit; font-size:13.5px; font-weight:700; cursor:pointer;}
+.ugc-act-btn.danger{ color:#c22f47; border-color:#e5b7bf;}
+.ugc-act-btn:disabled{ opacity:.45;}
+.ugc-note{ font-size:12px; line-height:1.7; color:var(--app-sub); margin:10px 0 0;}
+.blocked-row{ display:flex; align-items:center; gap:10px; background:var(--app-card); border:1px solid var(--app-line); border-radius:14px; padding:12px 14px;}
+.blocked-row.b-name{ flex:1; min-width:0; font-weight:700; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+.blocked-row.b-un{ border:1.5px solid var(--app-line); background:transparent; color:var(--claret); border-radius:999px; padding:7px 14px; font:inherit; font-size:13px; font-weight:700; cursor:pointer; flex:0 0 auto;}
+.rev-d-item{ position:relative;}
+.rev-menu-btn{ position:absolute; top:4px; right:6px; border:0; background:transparent; color:var(--app-sub); font-size:20px; font-weight:900; line-height:1; padding:8px 10px; cursor:pointer; border-radius:10px;}
+.rev-menu-btn:active{ background:var(--app-line);}
+#sheet-rev-menu .ugc-act-btn{ width:100%; text-align:center; padding:13px 16px;}
+</style>
             <div class="acard" id="account-card" aria-label="アカウント">
               <h3>アカウント</h3>
               <div id="fb-logged-out">
                 <p>Googleアカウントでログインすると、あなたの @ID とQRコードが本物になります。@ID を伝えたりQRコードを見せたりして、実際に友だちとつながれるようになります。</p>
+ <div class="fb-terms-agree" id="fb-terms-agree">
+<label class="fb-terms-label" for="terms-agree-chk"><input type="checkbox" id="terms-agree-chk" /><span><a href="terms.html">利用規約</a>と<a href="privacy.html">プライバシーポリシー</a>に同意します。本アプリでは、不適切な投稿や他の利用者への迷惑行為を一切容認しません。違反した場合は、投稿の削除やアカウントの停止を行うことがあります。</span></label>
+</div>
                 <div class="fb-login-row">
                   <button type="button" class="profile-edit-btn" id="btn-google-login"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="#4285F4" d="M23.5 12.3c0-.9-.1-1.5-.3-2.2H12v4.3h6.5c-.1 1.1-.8 2.7-2.4 3.8l3.7 2.9c2.3-2.1 3.7-5.2 3.7-8.8z"/><path fill="#34A853" d="M12 24c3.2 0 5.9-1.1 7.9-2.9l-3.7-2.9c-1 .7-2.4 1.2-4.2 1.2-3.2 0-5.9-2.1-6.8-5.1L1.3 17.2C3.3 21.2 7.3 24 12 24z"/><path fill="#FBBC05" d="M5.2 14.3c-.2-.7-.4-1.5-.4-2.3s.1-1.6.4-2.3L1.3 6.8C.5 8.4 0 10.1 0 12s.5 3.6 1.3 5.2l3.9-2.9z"/><path fill="#EA4335" d="M12 4.7c1.8 0 3 .8 3.7 1.4l3.3-3.2C17.9 1.1 15.2 0 12 0 7.3 0 3.3 2.8 1.3 6.8l3.9 2.9c.9-2.9 3.6-5 6.8-5z"/></svg>Googleでログイン</button>
                   <button type="button" class="fb-apple-btn" id="btn-apple-login"><svg viewBox="0 0 384 512" width="15" height="15" fill="currentColor" aria-hidden="true"><path d="M318.7 268.7c-.2-36.7 16.4-64.4 50-84.8-18.8-26.9-47.2-41.7-84.7-44.6-35.5-2.8-74.3 20.7-88.5 20.7-15 0-49.4-19.7-76.4-19.7C63.3 141.2 4 184.8 4 273.5q0 39.3 14.4 81.2c12.8 36.7 59 126.7 107.2 125.2 25.2-.6 43-17.9 75.8-17.9 31.8 0 48.3 17.9 76.4 17.9 48.6-.7 90.4-82.5 102.6-119.3-65.2-30.7-61.7-90-61.7-91.9zm-56.6-164.2c27.3-32.4 24.8-61.9 24-72.5-24.1 1.4-52 16.4-67.9 34.9-17.5 19.8-27.8 44.3-25.6 71.9 26.1 2 49.9-11.4 69.5-34.3z"/></svg>Appleでサインイン</button>
@@ -6897,6 +7065,7 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
             <div class="set-glabel">設定</div>
             <div class="set-group">
               <button type="button" class="set-row" id="me-creview-open"><span class="set-lb">自分のレビュー</span><span class="set-vl" id="me-creview-count"></span><span class="set-chev">›</span></button>
+              <button type="button" class="set-row" id="me-blocked-open"><span class="set-lb">ブロックしたユーザー</span><span class="set-chev">›</span></button>
               <button type="button" class="set-row" data-set-open="sheet-set-geo"><span class="set-lb">出欠の自動記録</span><span class="set-vl" id="set-val-geo">オフ</span><span class="set-chev">›</span></button>
               <button type="button" class="set-row" data-set-open="sheet-set-lang"><span class="set-lb">言語</span><span class="set-vl" id="set-val-lang">日本語</span><span class="set-chev">›</span></button>
               <button type="button" class="set-row" data-set-open="sheet-set-appearance"><span class="set-lb">外観</span><span class="set-vl" id="set-val-appearance">端末の設定</span><span class="set-chev">›</span></button>
@@ -9268,6 +9437,9 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
         var name = (document.getElementById("pf-name").value || "").trim();
         var err = document.getElementById("pf-err");
         if (!name){ err.textContent = "表示名を入力してください。"; var fn1 = document.getElementById("pf-name"); fn1.classList.add("pf-invalid"); fn1.addEventListener("input", function h1(){ fn1.classList.remove("pf-invalid"); fn1.removeEventListener("input", h1); }); fn1.focus({ preventScroll: true }); if (err.scrollIntoView) err.scrollIntoView({ block: "center", behavior: "smooth" }); return; }
+        /* master70 (Guideline 1.2): 表示名・自己紹介の不適切表現フィルタ */
+        var ugcNg70 = window.__ugcCheck ? window.__ugcCheck(name + " " + (document.getElementById("pf-bio").value || "")) : { ok: true };
+        if (!ugcNg70.ok){ err.textContent = "不適切な表現が含まれているため保存できません。表示名と自己紹介を見直してください。"; var fn2 = document.getElementById("pf-name"); fn2.classList.add("pf-invalid"); fn2.addEventListener("input", function h3(){ fn2.classList.remove("pf-invalid"); fn2.removeEventListener("input", h3); }); fn2.focus({ preventScroll: true }); if (err.scrollIntoView) err.scrollIntoView({ block: "center", behavior: "smooth" }); return; }
         var userId = (document.getElementById("pf-userid").value || "").trim().replace(/^@+/, "").toLowerCase();
         /* master69-profileid: @ID の形式チェックは変更したときだけ行う。
            保存済み @ID が空・形式外でも、名前・写真など他の項目は保存できる。 */
@@ -14273,6 +14445,11 @@ var rows = items.map(function(it){
         else if (state === "sent") html = '<button type="button" class="uprof-act added" disabled>申請中</button>';
         else if (state === "received") html = '<button type="button" class="uprof-act" id="uprof-accept">承認する</button><button type="button" class="uprof-act ghost" id="uprof-reject">拒否する</button>';
         else html = '<button type="button" class="uprof-act" id="uprof-add">申請する</button>';
+        /* master70 (Guideline 1.2): 他人のプロフィールからもブロックできる */
+        var myUid70 = (window.__fbAccount && window.__fbAccount.uid) || "";
+        var showBlock70 = !!(c.id && myUid70 && c.id !== myUid70 && window.__ugcBlock);
+        if (showBlock70 && window.__ugcBlock.has(c.id)) html += '<button type="button" class="uprof-act added" disabled>ブロック中</button>';
+        else if (showBlock70) html += '<button type="button" class="uprof-act ghost" id="uprof-block">このユーザーをブロック</button>';
         box.innerHTML = html;
         var add = document.getElementById("uprof-add");
         if (add) add.addEventListener("click", function(){ addFriend(c.id); renderUprofActions(); });
@@ -14280,6 +14457,14 @@ var rows = items.map(function(it){
         if (acc) acc.addEventListener("click", function(){ acceptRequest(c.id); var sh = document.getElementById("sheet-user-profile"); if (sh) sh.classList.remove("on"); });
         var rej = document.getElementById("uprof-reject");
         if (rej) rej.addEventListener("click", function(){ rejectRequest(c.id); var sh = document.getElementById("sheet-user-profile"); if (sh) sh.classList.remove("on"); });
+        var blk70 = document.getElementById("uprof-block");
+        if (blk70) blk70.addEventListener("click", function(){
+          if (!confirm("このユーザーをブロックしますか？\nブロックすると、このユーザーの口コミはすべて表示されなくなります。")) return;
+          if (window.__ugcBlock) window.__ugcBlock.add(c.id, c.userId || c.name || "");
+          if (typeof window.__ugcPurgeCreviews === "function"){ try { window.__ugcPurgeCreviews(); } catch (e) {} }
+          if (typeof showSylToast === "function") showSylToast("ブロックしました。このユーザーの口コミは表示されなくなります。");
+          var sh2 = document.getElementById("sheet-user-profile"); if (sh2) sh2.classList.remove("on");
+        });
       }
       function bindUprofRows(scope){
         if (!scope) return;
@@ -17105,6 +17290,7 @@ var rows = items.map(function(it){
         crevRemoteTs[k] = Date.now();
         if (list){
           var myUid = crevMyUid();
+          if (window.__ugcBlock) list = list.filter(function(r){ return !(r && r.uid && r.uid !== myUid && window.__ugcBlock.has(r.uid)); });
           list.forEach(function(r){ r.remote = true; if (myUid && r.uid === myUid) r.mine = true; });
           crevRemote[k] = list;
           crevReconcileMine(list, k);
@@ -17114,6 +17300,18 @@ var rows = items.map(function(it){
           rerenderCreviewSection(crevShownCourse);
         }
       };
+      /* master70 (Guideline 1.2): コース詳細の口コミからも、ブロックした
+         ユーザーの投稿を取り込み時に除き、読み込み済みの分も除去する。 */
+      window.__ugcPurgeCreviews = function(){
+        if (!window.__ugcBlock) return;
+        var myUid = crevMyUid();
+        Object.keys(crevRemote).forEach(function(k){
+          var arr = crevRemote[k] || [];
+          crevRemote[k] = arr.filter(function(r){ return !(r && r.uid && r.uid !== myUid && window.__ugcBlock.has(r.uid)); });
+        });
+        if (crevShownCourse && document.getElementById("creview-sec")) rerenderCreviewSection(crevShownCourse);
+      };
+
       /* ---------- 「参考になった」のサーバー集計（第27弾） ----------
          これまでは端末内の crevHelpful だけで数えていたため、他人の端末の
          件数には永遠に反映されなかった。第27弾では投票を
@@ -22566,7 +22764,42 @@ html, body{ overflow-x:hidden !important; }
           }
         };
 
-        window.__fbLoadFeedback = async () => {
+/* master70 (Guideline 1.2): 口コミの通報は、既存の feedback
+コレクション（運営への連絡）へ category「口コミの通報」で送る。
+管理者は既存のフィードバック受信箱で確認し、口コミ管理画面から
+投稿を削除できる（削除は adminLogs に残る）。公開中の v10 ルールで
+作成可・閲覧は管理者のみのため、ルール変更は不要。 */
+window.__fbReportReview = async (info) => {
+if (!info) return { ok: false, reason: "error"};
+const lines = [
+"不適切な投稿として通報されました。",
+"科目：" + (info.courseName || "") + (info.courseCode? "（" + info.courseCode + "）": ""),
+"投稿者：" + (info.authorName || "") + (info.authorUid? "（uid: " + info.authorUid + "）": ""),
+"レビューID：" + (info.reviewId || ""),
+"内容：" + (info.text || "")
+];
+return window.__fbSubmitFeedback({ category: "口コミの通報", text: lines.join("\n")});
+};
+
+/* master70: ブロック一覧は users/{uid}/private/blocked に保存する
+（private は本人のみ読み書き可＝公開中のルールで可・変更不要）。 */
+window.__fbSetBlockedUsers = async (users) => {
+const acct = window.__fbAccount;
+if (!acct) return { ok: false, reason: "error"};
+try {
+const list = Array.isArray(users)? users: [];
+await setDoc(doc(db, "users", acct.uid, "private", "blocked"), {
+users: list, uids: list.map((u) => u.uid), updatedAt: serverTimestamp()
+}, { merge: true});
+window.__fbBlockedUsers = list;
+return { ok: true};
+} catch (e) {
+console.warn("ブロック一覧の保存に失敗しました", e);
+return { ok: false, reason: deniedOrError(e)};
+}
+};
+
+                window.__fbLoadFeedback = async () => {
           const done = (list) => {
             if (typeof window.__fbSetFeedback === "function") {
               try { window.__fbSetFeedback(list); } catch (e) { /* 本体側の失敗を伝播させない */ }
@@ -22769,7 +23002,21 @@ html, body{ overflow-x:hidden !important; }
             applyLoggedIn(user, data);
             /* 計測（2026-12-05）：今日のアクティブを記録する（失敗は無音） */
             recordDailyActivity(user);
-            /* 計測（master60）：使用時間の計測を開始する（失敗は無音） */
+/* master70: 規約同意の記録（失敗は無音） */
+recordTermsAgreement(user);
+/* master70: ブロック一覧（users/{uid}/private/blocked）を読み、
+口コミ表示へ反映する。失敗しても端末内の控えで継続する。 */
+try {
+const bsnap66 = await getDoc(doc(db, "users", user.uid, "private", "blocked"));
+if (bsnap66.exists()) {
+const bv66 = bsnap66.data() || {};
+if (Array.isArray(bv66.users)) {
+window.__fbBlockedUsers = bv66.users;
+if (window.__ugcBlock) window.__ugcBlock.syncFromServer();
+}
+}
+} catch (e) { /* ブロック一覧の読み込み失敗は無音 */}
+                        /* 計測（master60）：使用時間の計測を開始する（失敗は無音） */
             startUsageTimer(user);
             /* 所属（grade / faculty）が未保存なら、初回設定シートを強制表示する */
             /* 所属（grade / faculty）が未保存なら、初回設定シートを強制表示する。
@@ -22843,8 +23090,45 @@ html, body{ overflow-x:hidden !important; }
         });
         window.addEventListener("pagehide", () => { try { __usageFlush(); } catch (e) { /* 計測の失敗で本体を止めない */ } });
 
-        const loginBtn = el("btn-google-login");
+/* master70 (Guideline 1.2): ログイン前に利用規約への明示同意を必須に
+する。チェック状態は端末に控え（mikata-terms-agree-v1）、ログインが
+成立したら users/{uid} に同意日時も記録する（recordTermsAgreement）。
+口コミゲート等のプログラム経由クリックも同じハンドラを通るため、
+未同意ならここで止まり、マイページのチェック欄へ案内される。 */
+const TERMS_AGREE_KEY = "mikata-terms-agree-v1";
+function termsAgreedNow() {
+const chk = el("terms-agree-chk");
+if (chk) return!!chk.checked;
+try { return localStorage.getItem(TERMS_AGREE_KEY) === "1";} catch (e) { return false;}
+}
+function requireTermsAgreement() {
+if (termsAgreedNow()) return true;
+setLoginStatus("ログインには、利用規約とプライバシーポリシーへの同意が必要です。上のチェックを入れてください。");
+const box = el("fb-terms-agree");
+if (box) { box.classList.add("need"); try { box.scrollIntoView({ block: "center", behavior: "smooth"});} catch (e) {}}
+return false;
+}
+(function initTermsAgree() {
+const chk = el("terms-agree-chk");
+if (!chk) return;
+try { if (localStorage.getItem(TERMS_AGREE_KEY) === "1") chk.checked = true;} catch (e) {}
+chk.addEventListener("change", () => {
+try { localStorage.setItem(TERMS_AGREE_KEY, chk.checked? "1": "0");} catch (e) {}
+const box = el("fb-terms-agree");
+if (box && chk.checked) box.classList.remove("need");
+});
+})();
+async function recordTermsAgreement(user) {
+try {
+if (!user ||!user.uid) return;
+if (!termsAgreedNow()) return;
+await setDoc(doc(db, "users", user.uid), { termsAgreedAt: serverTimestamp(), termsVersion: "2026-12-19"}, { merge: true});
+} catch (e) { /* 同意記録の失敗でログインを止めない */}
+}
+
+                const loginBtn = el("btn-google-login");
         if (loginBtn) loginBtn.addEventListener("click", async () => {
+          if (!requireTermsAgreement()) return;
           setLoginStatus("Googleのログイン画面を開いています…");
           try {
             if (isNativeApp()) {
@@ -22876,6 +23160,7 @@ html, body{ overflow-x:hidden !important; }
            同じ status 表示で出す。 */
         const appleLoginBtn = el("btn-apple-login");
         if (appleLoginBtn) appleLoginBtn.addEventListener("click", async () => {
+          if (!requireTermsAgreement()) return;
           setLoginStatus("Appleのログイン画面を開いています…");
           try {
             if (isNativeApp()) {
