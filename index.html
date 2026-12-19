@@ -79,7 +79,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&family=Noto+Serif+JP:wght@600;700&family=M+PLUS+Rounded+1c:wght@500;700&display=swap" rel="stylesheet" />
-    <script>(function(){try{var m=localStorage.getItem("aoyama-mikata-appearance");if(m==="dark"||m==="light"){document.documentElement.setAttribute("data-appearance",m);}window.__appearanceMode=(m==="dark"||m==="light")?m:(m===null?"light":"system");if(m===null){document.documentElement.setAttribute("data-appearance","light");}/*AOYAMA-MOCK-APPEARANCE-LIGHT-DEFAULT*/}catch(e){window.__appearanceMode="system";}})();</script>
+    <script>(function(){try{var m=localStorage.getItem("aoyama-mikata-appearance");if(m==="dark"||m==="light"){document.documentElement.setAttribute("data-appearance",m);}window.__appearanceMode=(m==="dark"||m==="light")?m:"system";}catch(e){window.__appearanceMode="system";}})();</script>
     <style id="app-splash-style">
       /* 起動スプラッシュ：アプリを開いたら最初にガウチャー記念礼拝堂イラストを
          全画面で出し、初回描画が終わったらフェードして時間割へ渡す。
@@ -2887,7 +2887,7 @@
       .scan-status{ text-align:center; font-size:13.5px; font-weight:800; line-height:1.6; margin:0 0 4px; }
       .scan-status span{ display:block; font-size:11.5px; font-weight:600; color:var(--app-sub); }
     </style>
-  <style id="roompill-fix">.cell.course{padding-bottom:22px !important;}.cell.course .cn{overflow:hidden;}.cell.course .room{position:absolute; left:5px; bottom:5px; flex:none;}</style>
+  <style id="roompill-fix">.cell.course{padding-bottom:22px !important;}.cell.course .cn{overflow:hidden;}.cell.course .room{position:absolute; left:5px; bottom:5px; flex:none; max-width:calc(100% - 10px);}/*master68-roomchip401*/</style>
 <style id="semsheet-fix">.sem-sheet{background:rgba(24,18,16,.30) !important; justify-content:flex-end;font-family:-apple-system, "SF Pro Text", "Hiragino Sans", sans-serif;}.sem-sheet .sheet-head{background:rgba(252,250,247,.68); backdrop-filter:blur(24px) saturate(1.6);-webkit-backdrop-filter:blur(24px) saturate(1.6); border-radius:28px 28px 0 0;box-shadow:inset 0 1px 0 rgba(255,255,255,.45);position:relative; padding-top:17px; display:flex; align-items:center;}.sem-sheet .screen{background:rgba(252,250,247,.68); backdrop-filter:blur(24px) saturate(1.6);-webkit-backdrop-filter:blur(24px) saturate(1.6); flex:0 1 auto !important; padding-bottom:20px;}@media (prefers-color-scheme: dark){.sem-sheet .sheet-head,.sem-sheet .screen{background:rgba(34,31,30,.62);}.sem-sheet .sheet-head{box-shadow:inset 0 1px 0 rgba(255,255,255,.14);}.sem-sheet .sem-band{background:rgba(255,255,255,.10);}}.sem-sheet .sheet-head::before{content:""; position:absolute; top:7px; left:50%;transform:translateX(-50%); width:38px; height:5px; border-radius:99px; background:var(--app-line);}.sem-sheet .sheet-head .ttl{flex:1; text-align:center; font-weight:600 !important; letter-spacing:.04em;}.sem-sheet .sheet-head>span{display:none;}.sem-sheet .xbtn{position:static !important; width:auto !important; height:auto !important;border-radius:999px !important; background:rgba(130,120,114,.14) !important; color:var(--app-ink) !important;font-size:14.5px !important; font-weight:600; padding:9px 16px !important; border:0; font-family:inherit;}.sem-sheet .sem-done{background:var(--claret); color:#fff; border:0; border-radius:999px;font-size:14.5px; font-weight:700; padding:9px 18px; font-family:inherit; cursor:pointer; flex:0 0 auto;}.sem-sheet .sem-opts-hidden{display:none !important;}.sem-wheels{position:relative; display:flex; gap:6px; padding:8px 30px 4px;}.sem-band{position:absolute; left:18px; right:18px; top:100px; height:46px; border-radius:12px;background:rgba(120,113,108,.15); pointer-events:none;}.sem-wheel{flex:1; height:230px; overflow-y:auto; scroll-snap-type:y mandatory;scrollbar-width:none; -webkit-mask-image:linear-gradient(180deg,transparent,#000 24%,#000 76%,transparent);mask-image:linear-gradient(180deg,transparent,#000 24%,#000 76%,transparent);}.sem-wheel::-webkit-scrollbar{display:none;}.sem-wheel .wp{height:92px; scroll-snap-align:none;}.sem-wi{height:46px; display:flex; align-items:center; justify-content:center;scroll-snap-align:center; font-size:21px; font-weight:500; letter-spacing:.02em;color:var(--app-sub); cursor:pointer; white-space:nowrap;}.sem-wi.sel{color:var(--app-ink); font-weight:600;}.sem-sheet .src-note{letter-spacing:.02em;}</style>
 <style id="theme-v3">/* theme v3 (approved 2026-11-22): light values in :root, dark values under prefers-color-scheme: dark */
 :root{ --page-bg:#F7F5F2 !important; --page-ink:#1E1915 !important; --page-sub:#766960 !important; --card:#FFFFFF !important; --card-line:#DDD9D4 !important; --app-bg:#F7F5F2 !important; --app-ink:#1E1915 !important; --app-sub:#766960 !important; --app-card:#FFFFFF !important; --app-line:#DDD9D4 !important;     --g-ground:#F7F5F2 !important; --g-surface:#FFFFFF !important; --g-track:#DDD9D4 !important; --d-surface:#FFFFFF !important; --d-track:#DDD9D4 !important; --d-divider:rgba(36,20,20,.12) !important; --seg-a:#0A2E40 !important; --seg-b:#FF9F0A !important; --seg-c:#30D158 !important; --seg-d:#0A84FF !important; --seg-e:#BF5AF2 !important; }
@@ -7459,7 +7459,7 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
         if (typeof window.__rgTtChanged === "function"){ try{ window.__rgTtChanged(); }catch(e){} }
       }
       var CHECK_LABEL = { pass:["照合：合格","b-pass"], part:["照合：一部","b-part"], not:["照合：未確認","b-not"] };
-      var SEGCOLORS = ["#194530","#0e7c7b","#3d5a99","#8a8f3d","#7a4f9d","#cf6f92","#96613a","#e08a2e"] /*AOYAMA-MOCK-SEGCOLORS-READABLE*/;
+      var SEGCOLORS = ["#00B8A9","#8358F5","#F0408C","#FF9F1C","#34A853","#cf6f92","#96613a","#e08a2e"] /*AOYAMA-MOCK-SEGCOLORS-READABLE*/;
       var attState = {}; /* code -> {a,l,x} (derived from per-session records) */
       var sessState = {}; /* code -> { planIndex: "a"|"l"|"x" } : which session was missed is kept, not just a count */
       /* ===== 出欠レコード同期エンジン attRec (提供元 master から移植、Aoyama master6) =====
@@ -10648,7 +10648,7 @@ function __splitGrading(rows){
         }).join("") + '</div><ul class="grade-legend">' + gradList.map(function(x){
           var g = x.g; var seg = SEGCOLORS[x.i%SEGCOLORS.length]; var gv = (g[2] === "" || g[2] == null) ? 0 : g[2];
           var gn = (g[1] && g[1] !== "\uFF08なし\uFF09" && g[1] !== "なし") ? g[1] : "";
-          return '<li><span class="dot" style="background:'+seg+'"></span><span>'+esc(g[0])+(gn?'<span class="gn">'+esc(gn)+'</span>':"")+'</span><span class="pc" style="color:'+seg+'">'+gv+'%</span></li>';
+          return '<li><span class="dot" style="background:'+seg+'"></span><span>'+esc(g[0])+(gn?'<span class="gn">'+esc(gn)+'</span>':"")+'</span><span class="pc">'+gv+'%</span></li>';
         }).join("") + '</ul>' : '';
         if (!sessState[code]) sessState[code] = {};
         var SESS_LABEL = { a:"出席", l:"遅刻", x:"欠席", c:"休講" };
@@ -16315,7 +16315,7 @@ var rows = items.map(function(it){
         var b = e.target && e.target.closest ? e.target.closest("[data-lang-choice]") : null;
         if (b) applyLang(b.getAttribute("data-lang-choice"));
       });
-      function currentAppearance(){ try { var m = localStorage.getItem("aoyama-mikata-appearance"); return (m === "dark" || m === "light") ? m : (m === null ? "light" : "system"); /*AOYAMA-MOCK-APPEARANCE-LIGHT-DEFAULT*/ } catch (e) { return "system"; } }
+      function currentAppearance(){ try { var m = localStorage.getItem("aoyama-mikata-appearance"); return (m === "dark" || m === "light") ? m : "system"; } catch (e) { return "system"; } }
       function renderAppearanceSheet(){
         var cur = currentAppearance();
         document.querySelectorAll("[data-appearance-choice]").forEach(function(b){
