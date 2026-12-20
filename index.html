@@ -9588,7 +9588,7 @@ var rpBtn66=document.getElementById('rev-one-report'), blBtn66=document.getEleme
          第20弾：土曜・オンデマのトグルは fullstate に保持する（ttMaxP と同じ経路）。
          保存値が無い初回だけ、配置済み科目（土曜＝day 5／オンデマ＝period 7）が
          あれば ON を初期値にして、置いた科目が黙って消えて見える事故を防ぐ。 */
-      var TT_MAXP = 6;      /* 表示する最大の時限（4 / 5 / 6） */
+      var TT_MAXP = 5;      /* 表示する最大の時限（初期表示は 5。6限は設定または自動展開で表示） */
       var TT_SHOW_OD = true; /* オンデマンド行の表示 */
       var TT_SHOW_SAT = false; /* 土曜日の表示（第20弾。初回は復元時に配置から初期化） */
       /* Part1 A: semantic break hints only (not a display-name field — the formal
@@ -9661,11 +9661,11 @@ var rpBtn66=document.getElementById('rev-one-report'), blBtn66=document.getEleme
         var nowP = periodNow();
         /* 行構成は表示設定に追従させる。グリッド全体の高さは CSS のまま
            （1画面フィット）で、1fr の行が残りの高さを再配分する */
-        var rows = ["21px"];
+        var rows = ["22px"];
         PERIODS.forEach(function(p){
           if (p.n > TT_MAXP) return;
           rows.push("1fr");
-          if (p.n === 2) rows.push("17px");
+          if (p.n === 2) rows.push("18px");
         });
         if (TT_SHOW_OD) rows.push("minmax(72px,.72fr)");
         g.style.gridTemplateRows = rows.join(" ");
@@ -14087,9 +14087,9 @@ var rows = items.map(function(it){
         var visDays = TT_SHOW_SAT ? [0, 1, 2, 3, 4, 5] : [0, 1, 2, 3, 4];
         var nowP = periodNow();
         /* master74: 行構成は自分の時間割（renderTT）と同一にする
-           （21px 見出し＋1fr 時限行＋17px 昼休み行）。 */
-        var frRows = ["21px"];
-        PERIODS.forEach(function(p){ if (p.n > TT_MAXP) return; frRows.push("1fr"); if (p.n === 2) frRows.push("17px"); });
+           （22px 見出し＋1fr 時限行＋18px 昼休み行）。 */
+        var frRows = ["22px"];
+        PERIODS.forEach(function(p){ if (p.n > TT_MAXP) return; frRows.push("1fr"); if (p.n === 2) frRows.push("18px"); });
         var html = '<div class="tt" role="grid" aria-label="' + esc(f.name) + 'の週間時間割" style="grid-template-rows:' + frRows.join(" ") + ';grid-template-columns:28px repeat(' + visDays.length + ',minmax(0,1fr))">';
         html += "<div></div>";
         visDays.forEach(function(i){
@@ -19868,7 +19868,18 @@ var rows = items.map(function(it){
             localStorage.setItem("aoyama-mikata-av-mig1", "1");
           }
         } catch (e) {}
-        try { if (typeof d.ttMaxP === "number") TT_MAXP = d.ttMaxP; } catch (e) {}
+        try {
+          /* master76 (2026-12-20): 上智と同一の復元規則（「最初は1〜5限」）。
+             保存値 5 は明示的な選択として採用。青学の設定にだけある保存値 4 も
+             明示的な選択として採用する。それ以外（旧デフォルト 6 を含む）は
+             再導出する：6限の配置済み科目があれば 6、なければ 5。
+             （アプリは保存のたびに ttMaxP を書くため既存ユーザーのほぼ全員に
+             6 が保存されており、そのまま活かすと既存ユーザーには何も変わらない。
+             明示的に 6 を選んだユーザーも一度だけ 5 に戻るが、設定で 1 タップで
+             戻せる。上智の 2026-12-20 変更と同一の移行。） */
+          if (typeof d.ttMaxP === "number" && (d.ttMaxP === 5 || d.ttMaxP === 4)) TT_MAXP = d.ttMaxP;
+          else TT_MAXP = COURSES.some(function(c){ return isPlaced(c) && c.period === 6; }) ? 6 : 5;
+        } catch (e) {}
         try {
           /* 第20弾：土曜・オンデマ行トグルの復元。保存値があればそれに従う。
              無い（この版の初回）場合は、ここまでに復元済みの配置から初期値を
@@ -23824,6 +23835,63 @@ window.__courseCat = function(c){
 #friend-sheet-body{ padding-left:10px; padding-right:10px; }
 .fr-tt-panel{ padding-left:0; padding-right:0; }
 .fr-tt-panel .ph{ padding-left:16px; padding-right:16px; }
+</style>
+<style id="master76-fix">
+/* master76 (2026-12-20): 時間割グリッドのサイズを上智に統一する
+   （康裕の指示「全部の大学上智のサイズにして」＋「文字のこぼれが
+   ないように」）。上智の実物（本番ライブとバイト一致の index）を
+   headless Chromium で計測した値が正：
+   - #view-tt の padding-top は上智 2px（青学は cellfit-fix v2 で
+     0px になっていた）。グリッド上端・高さが 2px ずれる原因。
+   - .next-strip の縦 padding / 下マージンは上智 7px/7px/6px
+     （青学は 5px/5px/4px）。帯は .tt-fill の内側にあるため、
+     帯の高さの差がそのままグリッド高の差になる。
+   - グリッドの min-height フロア：上智の ttfill-fix には
+     `#view-tt .tt-fill .tt{ ... min-height:0 }` があり、青学側は
+     その行が欠けて 540px（短画面 480px）のフロアが残っていた。
+     上智と同一セレクタで min-height:0 を補う。
+   - .tt-fill の高さ：master74 で height:auto +
+     min-height:calc(100% + 20px) にしたが、上智と同じ flex 配分の
+     仕組みにするため確定高 height:calc(100% + 20px) にする
+     （上智は単位バーが内側なので +110px = 20 + バー 90。青学は
+     バーが外側の通常フローのままなので +20px。バーを開いても
+     ラッパーの高さは変わらず、グリッド不変は保たれる）。
+   - 友達/管理者グリッド（master74 で自分の時間割に合わせた分）：
+     新しい自分のグリッド実測（632.61px @390x844 / 456.22px
+     @375x667）に合わせて height を calc(100svh - 211px) にし、
+     フロア 540px を外す。行構成は friendWeekGridHTML の
+     インライン（22px/18px）が renderTT と同一。 */
+#view-tt{ padding-top:2px !important; }
+#view-tt .next-strip{ padding-top:7px !important; padding-bottom:7px !important; margin-bottom:6px !important; }
+#view-tt .tt-fill{ height:calc(100% + 20px); }
+#view-tt .tt-fill .tt{ min-height:0; }
+#sheet-friend .tt, #view-admin-user .tt{ height:calc(100svh - 211px); min-height:0; }
+/* master76: 文字のこぼれ防止（康裕の条件）。長い科目名はこれまで
+   clamp が意図的に外されており（-webkit-line-clamp:unset +
+   overflow:visible の旧規則）、セルからはみ出して教室チップに
+   重なっていた。セル寸法（上智サイズ）は変えず、内側のテキスト
+   規則だけで受ける：.cn を -webkit-box に戻して行数 clamp +
+   overflow:hidden。チップ帯（padding-bottom:22px）は確保された
+   ままなので、clamp された科目名がチップに触れることはない。
+   行数の内訳（通常時=5限表示・帯なしの内容高さ @390x844: 86.11px /
+   @375x667: 50.84px に対して）：通常時 base 5行(73.8px)・f-m 6行
+   (85.5px)・f-s 6行(77.3px)；短画面 base/f-m/f-s とも 3行
+   (44.3/42.8/38.7px)。6限表示など内容高さがさらに小さい状態では
+   flex の min-height:0 + overflow:hidden が最終防衛線になる。 */
+#tt-grid .cell.course .cn, #sheet-friend .cell.course .cn, #view-admin-user .cell.course .cn{
+  display:-webkit-box !important; -webkit-box-orient:vertical !important;
+  overflow:hidden !important; min-height:0;
+  -webkit-line-clamp:5 !important; }
+#tt-grid .cell.course .cn.f-m, #sheet-friend .cell.course .cn.f-m, #view-admin-user .cell.course .cn.f-m{
+  -webkit-line-clamp:6 !important; }
+#tt-grid .cell.course .cn.f-s, #sheet-friend .cell.course .cn.f-s, #view-admin-user .cell.course .cn.f-s{
+  -webkit-line-clamp:6 !important; }
+@media (max-height:740px){
+  #tt-grid .cell.course .cn, #sheet-friend .cell.course .cn, #view-admin-user .cell.course .cn,
+  #tt-grid .cell.course .cn.f-m, #sheet-friend .cell.course .cn.f-m, #view-admin-user .cell.course .cn.f-m,
+  #tt-grid .cell.course .cn.f-s, #sheet-friend .cell.course .cn.f-s, #view-admin-user .cell.course .cn.f-s{
+    -webkit-line-clamp:3 !important; }
+}
 </style>
 </body>
 </html>
