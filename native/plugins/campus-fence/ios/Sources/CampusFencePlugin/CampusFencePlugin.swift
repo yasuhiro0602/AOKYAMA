@@ -2,6 +2,7 @@ import Capacitor
 import CoreLocation
 import Foundation
 import UIKit
+import WebKit
 
 /// CampusFence — geofence wake-up for the Mikata auto-attendance feature.
 ///
@@ -23,6 +24,13 @@ import UIKit
 ///   app was terminated is not lost; they are never sent anywhere and
 ///   are cleared as soon as JS drains them.
 /// - `startUpdatingLocation` is never called anywhere in this plugin.
+/// - master78 (2026-12-21): on the first launch after the app
+///   version/build changes, ONLY the WKWebView HTTP caches (disk +
+///   memory) are removed from the default website data store, so a
+///   new build can never be served the previous build's cached web
+///   files (Komazawa master58 pattern). Local storage, IndexedDB,
+///   cookies and every other data type are left untouched, so app
+///   data and the Firebase Auth session survive.
 /// - `requestCurrentFix` (master38, 2026-12-10) lets JS ask for the
 ///   same one-shot fix on demand — used when the map tab opens, so an
 ///   off-campus user (for whom no fence entry can ever fire) still
@@ -110,6 +118,9 @@ public class CampusFencePlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
     /// they were running before the process died.
     private let defaultsSLCKey = "campusFence.slc.v1"
     private let defaultsMonitorKey = "campusFence.clmonitor.v1"
+    /// master78: last launched app "short (build)" string — the gate
+    /// for the one-time WKWebView HTTP-cache clear on build change.
+    private let defaultsLaunchedBuildKey = "mikata.launchedBuild.v1"
 
     private let manager = CLLocationManager()
     private var managerReady = false
@@ -212,6 +223,7 @@ public class CampusFencePlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
     // MARK: - Lifecycle
 
     @objc public override func load() {
+        clearWebHTTPCacheIfBuildChanged()
         DispatchQueue.main.async { [weak self] in
             guard let self = self else { return }
             self.manager.delegate = self
@@ -223,6 +235,31 @@ public class CampusFencePlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
             self.loadPendingFixesIfNeeded()
             self.restoreMonitoringIfNeeded(requestState: true)
         }
+    }
+
+    /// master78 (2026-12-21): on the first launch after the app
+    /// version/build changes, remove ONLY the WKWebView HTTP caches
+    /// (disk + memory) from the default website data store, so the
+    /// new build can never be served the previous build's cached
+    /// web files. The removal set contains exactly those two cache
+    /// types and nothing else: local storage, session storage,
+    /// IndexedDB, cookies and all other website data types are
+    /// left untouched, so app data and the Firebase Auth session
+    /// (IndexedDB-backed web persistence) survive. Gated by a
+    /// UserDefaults record of the last launched "short (build)"
+    /// string; launches of the same build do nothing.
+    private func clearWebHTTPCacheIfBuildChanged() {
+        let info = Bundle.main.infoDictionary
+        let short = (info?["CFBundleShortVersionString"] as? String) ?? ""
+        let build = (info?["CFBundleVersion"] as? String) ?? ""
+        let current = short + " (" + build + ")"
+        let defaults = UserDefaults.standard
+        if defaults.string(forKey: defaultsLaunchedBuildKey) == current { return }
+        defaults.set(current, forKey: defaultsLaunchedBuildKey)
+        let cacheTypes: Set<String> = [WKWebsiteDataTypeDiskCache, WKWebsiteDataTypeMemoryCache]
+        WKWebsiteDataStore.default().removeData(
+            ofTypes: cacheTypes,
+            modifiedSince: Date(timeIntervalSince1970: 0)) { }
     }
 
     // MARK: - Plugin methods (called from JS)

@@ -7096,6 +7096,7 @@ var rpBtn66=document.getElementById('rev-one-report'), blBtn66=document.getEleme
             </div>
             <p style="margin:18px 8px 0;font-size:12px;line-height:1.7;color:#8a8a95;text-align:center">本アプリは、時間割・出欠・課題の管理と科目情報の閲覧ができます。履修登録など正式な手続きは大学の公式システムで行ってください。</p>
             <div style="text-align:center;padding:20px 0 8px;font-size:12px;color:#8a8a95"><a href="terms.html" style="color:#8a8a95;text-decoration:none">利用規約</a><span style="margin:0 10px;color:#c9c9d1">|</span><a href="privacy.html" style="color:#8a8a95;text-decoration:none">プライバシーポリシー</a></div>
+            <p id="web-ver" style="text-align:center;margin:0 0 10px;font-size:11px;color:#b9b9c2">Web master78</p>
             
           </div>
 
@@ -9500,7 +9501,7 @@ var rpBtn66=document.getElementById('rev-one-report'), blBtn66=document.getEleme
         }
       }
 
-      function byCode(code){ for (var i=0;i<COURSES.length;i++) if (COURSES[i].code===code) return COURSES[i]; return null; }
+      function byCode(code){ for (var i=0;i<COURSES.length;i++) if (String(COURSES[i].code)===String(code)) return COURSES[i]; return null; }
       /* 履修登録（別スクリプト）から授業詳細を開くための橋渡し。
          時間割セルタップと同じ openCourse をそのまま使うので、成績評価・
          授業計画・授業の概要など表示内容は時間割側と完全に一致する。
@@ -17228,17 +17229,20 @@ var rows = items.map(function(it){
         return out;
       }
       function crevMineFor(code, teacher, year){
+        /* master78: 年度の型を Number() で揃える。Firestore 由来のレビューは
+           year が文字列で保存されていることがあり、数値の CREV_YEAR と ===
+           では一致せず、編集フォームが空（新規扱い）で開いていた。 */
         var k = crevKey(code, teacher);
         for (var i = 0; i < myReviews.length; i++){
           var r = myReviews[i];
-          if (crevKey(r.code, r.teacher) === k && r.year === year) return r;
+          if (crevKey(r.code, r.teacher) === k && Number(r.year) === Number(year)) return r;
         }
         /* 端末内に無ければ、Firestore 上の自分の分（他端末で投稿した分）を探す */
         var myUid = crevMyUid();
         var remote = crevRemote[k];
         if (myUid && remote){
           for (var j = 0; j < remote.length; j++){
-            if (remote[j].uid === myUid && remote[j].year === year) return remote[j];
+            if (remote[j].uid === myUid && Number(remote[j].year) === Number(year)) return remote[j];
           }
         }
         /* master77: 他端末投稿・再インストール後など、Firestore にだけある自分の
@@ -17246,7 +17250,7 @@ var rows = items.map(function(it){
            ここも探さないと編集フォームが空（新規扱い）で開いてしまう。 */
         for (var j2 = 0; j2 < crevRemoteMine.length; j2++){
           var rm77 = crevRemoteMine[j2];
-          if (rm77 && crevKey(rm77.code, rm77.teacher) === k && rm77.year === year && (!myUid || !rm77.uid || rm77.uid === myUid)) return rm77;
+          if (rm77 && crevKey(rm77.code, rm77.teacher) === k && Number(rm77.year) === Number(year) && (!myUid || !rm77.uid || rm77.uid === myUid)) return rm77;
         }
         return null;
       }
@@ -17256,7 +17260,7 @@ var rows = items.map(function(it){
       function crevAdoptMine(mine){
         if (!mine || mine.mine) return mine;
         for (var i = 0; i < myReviews.length; i++){
-          if (crevKey(myReviews[i].code, myReviews[i].teacher) === crevKey(mine.code, mine.teacher) && myReviews[i].year === mine.year) return myReviews[i];
+          if (crevKey(myReviews[i].code, myReviews[i].teacher) === crevKey(mine.code, mine.teacher) && Number(myReviews[i].year) === Number(mine.year)) return myReviews[i];
         }
         var cp = {}; for (var k2 in mine) cp[k2] = mine[k2];
         cp.mine = true; cp.synced = true;
@@ -17412,12 +17416,12 @@ var rows = items.map(function(it){
         var myUid = crevMyUid();
         if (!myUid) return;
         var present = {};
-        list.forEach(function(r){ if (r && r.uid === myUid) present[crevKey(r.code, r.teacher) + "|" + r.year] = true; });
+        list.forEach(function(r){ if (r && r.uid === myUid) present[crevKey(r.code, r.teacher) + "|" + Number(r.year)] = true; });
         var mayPrune = list.length < 100;
         var changed = false;
         myReviews = myReviews.filter(function(r){
           if (courseKey && crevKey(r.code, r.teacher) !== courseKey) return true;
-          var kk = crevKey(r.code, r.teacher) + "|" + r.year;
+          var kk = crevKey(r.code, r.teacher) + "|" + Number(r.year);
           if (present[kk]){ if (!r.synced){ r.synced = true; changed = true; } return true; }
           if (mayPrune && (r.synced || (Date.now() - (r.ts || 0)) > 300000)){ changed = true; return false; }
           return true;
@@ -17466,9 +17470,9 @@ var rows = items.map(function(it){
       function crevMineAll(){
         var out = myReviews.slice();
         var seen = {};
-        myReviews.forEach(function(r){ seen[crevKey(r.code, r.teacher) + "|" + r.year] = true; });
+        myReviews.forEach(function(r){ seen[crevKey(r.code, r.teacher) + "|" + Number(r.year)] = true; });
         crevRemoteMine.forEach(function(r){
-          var kk = crevKey(r.code, r.teacher) + "|" + r.year;
+          var kk = crevKey(r.code, r.teacher) + "|" + Number(r.year);
           if (!seen[kk]){ seen[kk] = true; out.push(r); }
         });
         return out;
@@ -19923,7 +19927,19 @@ var rows = items.map(function(it){
              4 行表示になりセルが上智より縦長になっていた（440x956 実測で
              セル 157.88px vs 上智 125.91px）。設定側の「4限まで」ボタンも
              上智に合わせて撤去し、ずれる状態そのものを無くす。 */
-          if (typeof d.ttMaxP === "number" && d.ttMaxP === 5) TT_MAXP = d.ttMaxP;
+          /* master78 (2026-12-21): 保存値レスキュー（1回だけ）。ttMaxP /
+             ttShowOd は「導出された値」がそのまま保存され、次回から
+             明示的な選択として固定される構造だった（ttShowOd は保存が
+             常に boolean のため導出が二度と走らない）。古い保存値が
+             新しい導出を塞ぐのを防ぐため、初回だけ保存値を無視して
+             再導出する。消費（フラグ記録）はフルカタログ到着後の復元
+             でのみ行い、それまでは毎回復元で導出する。消費後は通常
+             ルールに戻るので、以降に本人が設定した値は尊重される。
+             クラウド取り込みも __persistRestore を通るため同経路で効く。 */
+          var unstick78 = false;
+          try { unstick78 = !localStorage.getItem("aoyama-mikata-rescue78-v1"); } catch (e2) {}
+          if (unstick78) TT_MAXP = COURSES.some(function(c){ return isPlaced(c) && c.period === 6; }) ? 6 : 5;
+          else if (typeof d.ttMaxP === "number" && d.ttMaxP === 5) TT_MAXP = d.ttMaxP;
           else TT_MAXP = COURSES.some(function(c){ return isPlaced(c) && c.period === 6; }) ? 6 : 5;
         } catch (e) {}
         try {
@@ -19934,8 +19950,12 @@ var rows = items.map(function(it){
              隠れるとそのセルも見えなくなるため）。 */
           if (typeof d.ttShowSat === "boolean") TT_SHOW_SAT = d.ttShowSat;
           else TT_SHOW_SAT = COURSES.some(function(c){ return isPlaced(c) && c.day === 5; });
-          if (typeof d.ttShowOd === "boolean") TT_SHOW_OD = d.ttShowOd;
+          if (typeof unstick78 !== "undefined" && unstick78) TT_SHOW_OD = COURSES.some(function(c){ return isPlaced(c) && c.period === 7; });
+          else if (typeof d.ttShowOd === "boolean") TT_SHOW_OD = d.ttShowOd;
           else TT_SHOW_OD = COURSES.some(function(c){ return isPlaced(c) && c.period === 7; });
+        } catch (e) {}
+        try {
+          if (typeof unstick78 !== "undefined" && unstick78 && window.__lightFull) localStorage.setItem("aoyama-mikata-rescue78-v1", "1");
         } catch (e) {}
         try { if (Array.isArray(d.tasks)) __repArr(tasks, d.tasks); } catch (e) {}
         try { if (Array.isArray(d.taskHistory)) __repArr(taskHistory, d.taskHistory); } catch (e) {}
