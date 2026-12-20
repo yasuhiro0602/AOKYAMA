@@ -10886,7 +10886,7 @@ var rows = items.map(function(it){
             var sv = sessState[code][mi] || "";
             var auto = (!sv && geoEnabled && geoPerCourse[code] !== false) ? autoRecordFor(code, mi) : null;
             if (auto){
-              return extra.concat(['<li class="sess has-auto'+(cur?' cur':"")+'" data-sess="'+mi+'" role="button" tabindex="0" aria-label="第'+it.kai+'回は青山キャンパスにいた記録から自動で「'+SESS_LABEL[auto.kind]+'」と記録されています（タップで本人記録に直せます）"><span class="wn">'+it.kai+'</span><span>'+esc(topic)+'<span class="auto-badge">青山で自動</span></span>'+(cur?'<span class="thisweek">今週</span>':"")+'<span class="sess-chip s'+(auto.kind==="a"?"aa":auto.kind==="x"?"ax":"al")+'" data-chip="'+mi+'"'+(cur?' style="margin-left:6px"':"")+'>'+GEO_AUTO_LABEL[auto.kind]+'</span></li>']);
+              return extra.concat(['<li class="sess has-auto'+(cur?' cur':"")+'" data-sess="'+mi+'" role="button" tabindex="0" aria-label="第'+it.kai+'回は青山キャンパスにいた記録から自動で「'+SESS_LABEL[auto.kind]+'」と記録されています（タップで本人記録に直せます）"><span class="wn">'+it.kai+'</span><span>'+esc(topic)+'</span>'+(cur?'<span class="thisweek">今週</span>':"")+'<span class="sess-chip s'+(auto.kind==="a"?"aa":auto.kind==="x"?"ax":"al")+'" data-chip="'+mi+'"'+(cur?' style="margin-left:6px"':"")+'>'+GEO_AUTO_LABEL[auto.kind]+'</span></li>']);
             }
             return extra.concat(['<li class="sess'+(cur?' cur':"")+'" data-sess="'+mi+'" role="button" tabindex="0" aria-label="第'+it.kai+'回の出欠を記録（タップで 出席→遅刻→欠席→休講→未記録）"><span class="wn">'+it.kai+'</span><span>'+esc(topic)+'</span>'+(cur?'<span class="thisweek">今週</span>':"")+'<span class="sess-chip '+(sv?("s"+sv):"")+'" data-chip="'+mi+'"'+(cur?' style="margin-left:6px"':"")+'>'+(sv?SESS_LABEL[sv]:"未記録")+'</span></li>']);
           }).reduce(function(a,b){ return a.concat(b); }, []).join("");
@@ -10958,7 +10958,7 @@ var rows = items.map(function(it){
           courseSchedHTML(c) +
           '<div class="panel"><div class="ph">成績評価</div>'+gradHtml+'</div>' +
           '<div class="panel"><div class="ph">授業計画 <span class="weekpill">'+curWeekFor(c.term)+'週目</span></div>'+planHtml+
-            (geoAutos.some(function(d){ return d.code===code && geoEnabled && geoPerCourse[code] !== false; }) ? '<p class="src-note" style="margin-top:10px;line-height:1.75"><b>青山で自動</b>＝青山キャンパスにいた記録で埋まった回<br>違ったらその回をタップで修正（本人記録が優先）<br>確定は不要</p>' : '') +
+            (geoAutos.some(function(d){ return d.code===code && geoEnabled && geoPerCourse[code] !== false; }) ? '<p class="src-note" style="margin-top:10px;line-height:1.75"><b>自動記録</b>＝青山キャンパスにいた記録で埋まった回<br>違ったらその回をタップで修正（本人記録が優先）<br>確定は不要</p>' : '') +
             '<p class="src-note" style="margin-top:8px">'+(function(){ var __a = annualOf(c), __r3 = annualRange(c); return __a ? 'この授業は通年で全'+__a.total+'回です（'+(c.term === "spring" ? "春学期" : "秋学期")+'は第'+(__r3.from+1)+'〜'+__r3.to+'回）' : 'この授業は全'+sessionItems(c).length+'回です'; })() + (function(){ var pi = planItems(c); var np = 0, nn = 0; pi.forEach(function(x){ if (x.kind === "p") np++; if (x.kind === "n") nn++; }); var t = ""; if (np) t += "。部の概要" + np + "件"; if (nn) t += (np ? "と" : "。") + "備考" + nn + "件"; if (t) t += "は授業回数に含めていません"; return t; })() + '。進行は休講・補講で前後します。各回をタップすると、その回だけの出欠を記録できます。</p>' + (planConf(c) === 'unresolved' ? '<p class="src-note" style="margin-top:8px">この科目はシラバスの記載形式のため、授業内容と開催回の対応が確定していません。出欠は開催順に記録されます。</p>' : '') + '</div>' +
           (function(){
             var nf = {};
@@ -11515,7 +11515,7 @@ var rows = items.map(function(it){
           var cls, stTxt, srcTxt;
           if (!s.st){ cls = "unrec"; stTxt = "未記録"; srcTxt = ""; }
           else if (s.src === "hon"){ cls = "hon-"+s.st; stTxt = SEM_LABEL[s.st]; srcTxt = "本人記録"; }
-          else { cls = "auto-"+s.st; stTxt = SEM_LABEL[s.st]; srcTxt = "青山で自動"; }
+          else { cls = "auto-"+s.st; stTxt = SEM_LABEL[s.st]; srcTxt = ""; }
           var sel = semSel && semSel.code===code && semSel.idx===idx;
           return '<button type="button" class="sem-cell '+cls+(sel?" sel":"")+'" data-sem-idx="'+idx+'" aria-label="第'+s.n+'回 '+stTxt+(srcTxt?"（"+srcTxt+"）":"")+'"><span class="sc-top"><span class="sc-n">第'+s.n+'回</span><span class="sc-st">'+stTxt+'</span>'+(srcTxt?'<span class="sc-src">'+srcTxt+'</span>':"")+'</span><span class="sc-topic">'+esc(s.topic)+'</span></button>';
         }).join("") + '</div>';
@@ -12864,7 +12864,7 @@ var rows = items.map(function(it){
         document.getElementById("adj-reset").disabled = cnt <= 0;
         var c = byCode(adjState.code);
         var max = cnt + attFillable(adjState.code);
-        document.getElementById("adj-input-note").textContent = "0〜" + max + " の間で指定できます（上限は未記録の回数まで。全" + (c ? c.plan.length : 0) + "回）。青山で自動記録の回は変わりません。";
+        document.getElementById("adj-input-note").textContent = "0〜" + max + " の間で指定できます（上限は未記録の回数まで。全" + (c ? c.plan.length : 0) + "回）。自動記録の回は変わりません。";
         var inp = document.getElementById("adj-input");
         inp.max = max; inp.placeholder = String(cnt);
       }
