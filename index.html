@@ -6798,7 +6798,6 @@ var rpBtn66=document.getElementById('rev-one-report'), blBtn66=document.getEleme
                 <h3>表示する時限数</h3>
                 <p>授業がない時限の行は消せます。行を消しても、その行の科目データは消えません（表示だけ隠れます）。</p>
                 <div class="density-seg" id="ttset-maxp" role="group" aria-label="表示する時限数">
-                  <button type="button" data-maxp="4" aria-pressed="false">4限まで</button>
                   <button type="button" data-maxp="5" aria-pressed="false">5限まで</button>
                   <button type="button" data-maxp="6" aria-pressed="true" class="on">6限まで</button>
                 </div>
@@ -17242,7 +17241,27 @@ var rows = items.map(function(it){
             if (remote[j].uid === myUid && remote[j].year === year) return remote[j];
           }
         }
+        /* master77: 他端末投稿・再インストール後など、Firestore にだけある自分の
+           レビューは crevRemoteMine（自分のレビュー一覧取得）に入っている。
+           ここも探さないと編集フォームが空（新規扱い）で開いてしまう。 */
+        for (var j2 = 0; j2 < crevRemoteMine.length; j2++){
+          var rm77 = crevRemoteMine[j2];
+          if (rm77 && crevKey(rm77.code, rm77.teacher) === k && rm77.year === year && (!myUid || !rm77.uid || rm77.uid === myUid)) return rm77;
+        }
         return null;
+      }
+      /* master77: リモート由来の自分のレビューを myReviews へ取り込む。
+         保存時の doc id は uid_code_teacher_year から決定的に作られるため、
+         ローカルコピーを持っても二重登録にはならない。 */
+      function crevAdoptMine(mine){
+        if (!mine || mine.mine) return mine;
+        for (var i = 0; i < myReviews.length; i++){
+          if (crevKey(myReviews[i].code, myReviews[i].teacher) === crevKey(mine.code, mine.teacher) && myReviews[i].year === mine.year) return myReviews[i];
+        }
+        var cp = {}; for (var k2 in mine) cp[k2] = mine[k2];
+        cp.mine = true; cp.synced = true;
+        myReviews.push(cp);
+        return cp;
       }
       function crevAvg(list, key){
         var s = 0, n = 0;
@@ -17623,6 +17642,7 @@ var rows = items.map(function(it){
         function qCommit(){
           if (qTimer) { clearTimeout(qTimer); qTimer = null; }
           var mine = crevMineFor(c.code, c.teacher, CREV_YEAR);
+          if (mine && !mine.mine) mine = crevAdoptMine(mine);
           if (!mine){
             var fac = "", nen = "";
             try { if (typeof profile !== "undefined" && profile){ fac = profile.faculty || ""; nen = profile.year ? String(profile.year) + "年" : ""; } } catch (e) {}
@@ -17863,6 +17883,7 @@ var rows = items.map(function(it){
           }
         } catch (e) {}
         var mine = crevMineFor(c.code, c.teacher, CREV_YEAR);
+        if (mine && !mine.mine) mine = crevAdoptMine(mine);
         var saved = null;
         if (mine){
           mine.rakutan = crvForm.rakutan; mine.juujitsu = crvForm.juujitsu; mine.osusume = crvForm.osusume;
@@ -19689,20 +19710,35 @@ var rows = items.map(function(it){
           b.addEventListener("click", function(){
             var id = b.getAttribute("data-crvedit");
             var r = null;
-            crevMineAll().forEach(function(x){ if (x.id === id) r = x; });
+            crevMineAll().forEach(function(x){ if (String(x.id) === String(id)) r = x; });
             if (!r) return;
-            var c = (typeof byCode === "function") ? byCode(r.code) : null;
-            if (!c) return;
-            document.getElementById("sheet-creview-mine").classList.remove("on");
-            openCreview(c, "form");
+            /* master77: 起動直後はカタログが部分ロード（時間割の科目だけ）で、
+               時間割に無い科目のレビューは byCode が null になり、旧コードは
+               ここで黙って return して「タップ無反応」になっていた。
+               フルカタログの到着を待ってから引き直し、それでも無ければ
+               レビュー自身の情報から仮コースを作って必ず編集画面を開く。 */
+            var open77 = function(){
+              var c = (typeof byCode === "function") ? byCode(r.code) : null;
+              if (!c){
+                c = { code: r.code, teacher: r.teacher || "", title: r.code,
+                      term: r.term === "秋学期" ? "autumn" : "spring",
+                      day: -1, period: 0, credits: 0 };
+              }
+              document.getElementById("sheet-creview-mine").classList.remove("on");
+              openCreview(c, "form");
+            };
+            var c0 = (typeof byCode === "function") ? byCode(r.code) : null;
+            if (!c0 && window.__lightPartial && !window.__lightFull && typeof window.__ensureLight === "function"){
+              window.__ensureLight().then(open77, open77);
+            } else open77();
           });
         });
         body.querySelectorAll("[data-crvdel]").forEach(function(b){
           b.addEventListener("click", function(){
             var id = b.getAttribute("data-crvdel");
             var target = null;
-            crevMineAll().forEach(function(x){ if (x.id === id) target = x; });
-            myReviews = myReviews.filter(function(x){ return x.id !== id; });
+            crevMineAll().forEach(function(x){ if (String(x.id) === String(id)) target = x; });
+            myReviews = myReviews.filter(function(x){ return String(x.id) !== String(id); });
             if (typeof __save === "function") __save();
             if (target) crevDeleteFromFirestore(target);
             renderCrevMine();
@@ -19720,6 +19756,15 @@ var rows = items.map(function(it){
         if (b) b.addEventListener("click", function(){
           renderCrevMine();
           document.getElementById("sheet-creview-mine").classList.add("on");
+          /* master77: マイページは遅延カタログの読み込み対象外だったため、
+             一覧の科目名が科目コードのまま・編集が無反応になることがあった。
+             シートを開いた時点でフルカタログを要求し、届いたら描き直す。 */
+          if (window.__lightPartial && !window.__lightFull && typeof window.__ensureLight === "function"){
+            window.__ensureLight().then(function(){
+              var sh = document.getElementById("sheet-creview-mine");
+              if (sh && sh.classList.contains("on")) renderCrevMine();
+            }, function(){});
+          }
         });
       })();
       function __snapshot(){
@@ -19869,15 +19914,16 @@ var rows = items.map(function(it){
           }
         } catch (e) {}
         try {
-          /* master76 (2026-12-20): 上智と同一の復元規則（「最初は1〜5限」）。
-             保存値 5 は明示的な選択として採用。青学の設定にだけある保存値 4 も
-             明示的な選択として採用する。それ以外（旧デフォルト 6 を含む）は
-             再導出する：6限の配置済み科目があれば 6、なければ 5。
-             （アプリは保存のたびに ttMaxP を書くため既存ユーザーのほぼ全員に
-             6 が保存されており、そのまま活かすと既存ユーザーには何も変わらない。
-             明示的に 6 を選んだユーザーも一度だけ 5 に戻るが、設定で 1 タップで
-             戻せる。上智の 2026-12-20 変更と同一の移行。） */
-          if (typeof d.ttMaxP === "number" && (d.ttMaxP === 5 || d.ttMaxP === 4)) TT_MAXP = d.ttMaxP;
+          /* master77 (2026-12-21): 上智と完全に同一の復元規則（「最初は
+             1〜5限」）。保存値 5 だけを明示的な選択として採用し、それ以外
+             （旧デフォルト 6、および master76 まで青学だけが採用していた
+             保存値 4）は再導出する：6限の配置済み科目があれば 6、なければ 5。
+             master76 の机上計測は保存値なしの初期状態だったため 5 行に
+             導出されて上智と一致して見えたが、実機では保存値 4 が効いて
+             4 行表示になりセルが上智より縦長になっていた（440x956 実測で
+             セル 157.88px vs 上智 125.91px）。設定側の「4限まで」ボタンも
+             上智に合わせて撤去し、ずれる状態そのものを無くす。 */
+          if (typeof d.ttMaxP === "number" && d.ttMaxP === 5) TT_MAXP = d.ttMaxP;
           else TT_MAXP = COURSES.some(function(c){ return isPlaced(c) && c.period === 6; }) ? 6 : 5;
         } catch (e) {}
         try {
