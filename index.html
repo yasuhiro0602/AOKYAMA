@@ -4034,7 +4034,7 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
               <button class="abar-btn" id="btn-ttset" aria-label="時間割の設定を開く"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06A1.7 1.7 0 0 0 15 19.4a1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09A1.7 1.7 0 0 0 9 19.4a1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.6 9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.51 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.4 9c.24.6.86 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1z"/></svg></button>
             </div>
             <div id="announce-banner" hidden></div>
-            <div class="next-strip" aria-label="次の授業"><span class="ns-main" id="ns-main"></span><span class="ns-time" id="ns-time"></span><span class="geo-chip" id="geo-chip" role="status" aria-label="現在地：青山キャンパスにいます" hidden style="display:none"><i aria-hidden="true"></i>青山キャンパスにいます</span></div>
+            <div class="next-strip" aria-label="次の授業"><span class="ns-main" id="ns-main"></span><span class="ns-time" id="ns-time"></span></div>
             <div class="tt-dash" id="tt-week-changes" hidden></div>
             <div class="tt-dash" id="tt-deadlines" hidden></div>
             <div class="tt" id="tt-grid" role="grid" aria-label="週間時間割"></div>
@@ -10276,10 +10276,9 @@ var rpBtn66=document.getElementById('rev-one-report'), blBtn66=document.getEleme
       }
 
       /* ---------- next-class strip (Now/Next) ----------
-         バナーに出すのは3つだけ：①次の授業（科目名）②時間（曜限＋開始時刻）
-         ③位置情報（geo-chip）。「空きコマ」チップ・「あす」・教室番号・
-         残り時間などは出さない（教室はグリッド側で見える）。
-         授業中はその授業名と時間帯、授業がない時は科目名の位置にその旨だけ。 */
+         master75: バーに出すのは対象コマの「限」と教室番号だけ
+         （例「3限 17309」）。科目名・曜日・時刻・位置情報チップ・
+         授業なし／終了の文言は出さない。 */
       function findNext(fromDay, fromMins){
         for (var off = 0; off < 6; off++){
           var di = (fromDay + off) % 6;
@@ -10314,44 +10313,39 @@ var rpBtn66=document.getElementById('rev-one-report'), blBtn66=document.getEleme
       function renderNextStrip(){
         var main = document.getElementById("ns-main"), time = document.getElementById("ns-time");
         if (!main || !time) return;
-        var d = new Date(); var mins = d.getHours() * 60 + d.getMinutes();
-        function setStrip(subject, timeText){
-          main.textContent = subject;
-          main.title = subject;
-          time.textContent = timeText || "";
-          time.title = time.textContent;
-          time.style.display = timeText ? "" : "none";
-          if (subject && main.parentElement) main.parentElement.style.display = "";
+        /* master75: 表示は「限＋教室番号」だけ。対象コマの選び方は
+           従来どおり（授業中はそのコマ、そうでなければ今日の次の
+           コマ）。教室が無いコマは限だけ出す。対象コマが無い日は
+           バーを畳んで空にする（文言は出さない）。キャンパス内/外
+           チップはバーから撤去（表示のみの変更で、位置情報の判定・
+           自動記録の仕組み自体は従来どおり）。 */
+        function setStrip(c){
+          var strip = main.parentElement;
+          time.textContent = ""; time.title = ""; time.style.display = "none";
+          if (!c){
+            main.textContent = ""; main.title = "";
+            if (strip) strip.style.display = "none";
+            setNsTarget(null);
+            return;
+          }
+          var room = cellRoom(c.room);
+          var label = c.period + "限" + (room ? " " + room : "");
+          main.textContent = label;
+          main.title = label;
+          if (strip) strip.style.display = "";
+          setNsTarget(c);
         }
-        if (TODAY_IDX < 0){
-          setStrip("今日の授業はありません", "");
-          setNsTarget(null);
-          return;
-        }
+        if (TODAY_IDX < 0){ setStrip(null); return; }
         var nowP = periodNow();
         if (nowP !== null){
           var c0 = courseAt(TODAY_IDX, nowP);
-          var p0 = PERIODS[nowP - 1];
-          if (c0){
-            var chg0 = effChange(c0.code, dateStrForWeekday(TODAY_IDX, 0));
-            setStrip(cellNameTrim(dispTitle(c0)) + (chg0 && chg0.type === "cancel" ? "（休講）" : ""), DAYS[TODAY_IDX] + nowP + "限 " + p0.s + "–" + p0.e);
-            setNsTarget(c0);
-            return;
-          }
+          if (c0){ setStrip(c0); return; }
         }
+        var d = new Date(); var mins = d.getHours() * 60 + d.getMinutes();
         var nx = findNext(TODAY_IDX, mins);
-        if (!nx){
-          var anyToday = false;
-          for (var pi = 1; pi <= TT_MAXP; pi++){ if (courseAt(TODAY_IDX, pi)){ anyToday = true; break; } }
-          if (!anyToday){ for (var oi = 0; oi < COURSES.length; oi++){ var oc = COURSES[oi]; if (oc && oc.period === 7 && oc.day === TODAY_IDX && oc.term === TT_TERM && coursePlaced(oc.code)){ anyToday = true; break; } } }
-          if (anyToday) setStrip("今日の授業は終わりました", ""); else { setStrip("", ""); if (main.parentElement) main.parentElement.style.display = "none"; }
-          setNsTarget(null);
-          return;
-        }
-        setStrip(cellNameTrim(dispTitle(nx.c)), DAYS[nx.c.day] + nx.c.period + "限 " + nx.p.s);
-        setNsTarget(nx.c);
+        if (nx && nx.off === 0){ setStrip(nx.c); return; }
+        setStrip(null);
       }
-
       /* ---------- 時間割ダッシュボード：今週の変更＋近い締切 ----------
          次の授業ストリップの下に置く2つの要約セクション。対象週は
          「表示中の週」ではなく今日を含む週（月曜〜日曜）で固定し、
