@@ -2887,7 +2887,7 @@
       .scan-status{ text-align:center; font-size:13.5px; font-weight:800; line-height:1.6; margin:0 0 4px; }
       .scan-status span{ display:block; font-size:11.5px; font-weight:600; color:var(--app-sub); }
     </style>
-  <style id="roompill-fix">.cell.course{padding-bottom:22px !important;}.cell.course .cn{overflow:hidden;}.cell.course .room{position:absolute; left:5px; bottom:5px; flex:none; max-width:calc(100% - 10px);}/*master68-roomchip401*/</style>
+  <style id="roompill-fix">.cell.course{padding-bottom:22px !important;}.cell.course .cn{overflow:hidden;}.cell.course .room{position:absolute; left:50%; transform:translateX(-50%); bottom:5px; flex:none; max-width:calc(100% - 10px);}/*master68-roomchip401; master74: centered per Yasuhiro (equal left/right gaps)*/</style>
   <style id="roomline-fix">.cell .room{ white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .tl-ev .tl-ev-sub{ white-space:nowrap; overflow:hidden; text-overflow:ellipsis; overflow-wrap:normal; word-break:normal; max-width:100%; flex:0 1 auto; min-width:0; }/*master69-roomline*/</style>
 <style id="semsheet-fix">.sem-sheet{background:rgba(24,18,16,.30) !important; justify-content:flex-end;font-family:-apple-system, "SF Pro Text", "Hiragino Sans", sans-serif;}.sem-sheet .sheet-head{background:rgba(252,250,247,.68); backdrop-filter:blur(24px) saturate(1.6);-webkit-backdrop-filter:blur(24px) saturate(1.6); border-radius:28px 28px 0 0;box-shadow:inset 0 1px 0 rgba(255,255,255,.45);position:relative; padding-top:17px; display:flex; align-items:center;}.sem-sheet .screen{background:rgba(252,250,247,.68); backdrop-filter:blur(24px) saturate(1.6);-webkit-backdrop-filter:blur(24px) saturate(1.6); flex:0 1 auto !important; padding-bottom:20px;}@media (prefers-color-scheme: dark){.sem-sheet .sheet-head,.sem-sheet .screen{background:rgba(34,31,30,.62);}.sem-sheet .sheet-head{box-shadow:inset 0 1px 0 rgba(255,255,255,.14);}.sem-sheet .sem-band{background:rgba(255,255,255,.10);}}.sem-sheet .sheet-head::before{content:""; position:absolute; top:7px; left:50%;transform:translateX(-50%); width:38px; height:5px; border-radius:99px; background:var(--app-line);}.sem-sheet .sheet-head .ttl{flex:1; text-align:center; font-weight:600 !important; letter-spacing:.04em;}.sem-sheet .sheet-head>span{display:none;}.sem-sheet .xbtn{position:static !important; width:auto !important; height:auto !important;border-radius:999px !important; background:rgba(130,120,114,.14) !important; color:var(--app-ink) !important;font-size:14.5px !important; font-weight:600; padding:9px 16px !important; border:0; font-family:inherit;}.sem-sheet .sem-done{background:var(--claret); color:#fff; border:0; border-radius:999px;font-size:14.5px; font-weight:700; padding:9px 18px; font-family:inherit; cursor:pointer; flex:0 0 auto;}.sem-sheet .sem-opts-hidden{display:none !important;}.sem-wheels{position:relative; display:flex; gap:6px; padding:8px 30px 4px;}.sem-band{position:absolute; left:18px; right:18px; top:100px; height:46px; border-radius:12px;background:rgba(120,113,108,.15); pointer-events:none;}.sem-wheel{flex:1; height:230px; overflow-y:auto; scroll-snap-type:y mandatory;scrollbar-width:none; -webkit-mask-image:linear-gradient(180deg,transparent,#000 24%,#000 76%,transparent);mask-image:linear-gradient(180deg,transparent,#000 24%,#000 76%,transparent);}.sem-wheel::-webkit-scrollbar{display:none;}.sem-wheel .wp{height:92px; scroll-snap-align:none;}.sem-wi{height:46px; display:flex; align-items:center; justify-content:center;scroll-snap-align:center; font-size:21px; font-weight:500; letter-spacing:.02em;color:var(--app-sub); cursor:pointer; white-space:nowrap;}.sem-wi.sel{color:var(--app-ink); font-weight:600;}.sem-sheet .src-note{letter-spacing:.02em;}</style>
 <style id="theme-v3">/* theme v3 (approved 2026-11-22): light values in :root, dark values under prefers-color-scheme: dark */
@@ -3612,7 +3612,7 @@ html[data-appearance="light"] .task-remain.soon{ color:#C22F47; }
 </style>
 <style id="today-chip-fix">.tt .dh.today{ background:#31A74E !important; color:#fff !important; } #view-tt .sem-pill{ background:var(--app-card); border:1px solid transparent; box-shadow:0 1px 3px rgba(20,16,24,.05); border-radius:999px; justify-content:center; font-size:16px; }</style>
 <style id="cell-text-fix">
-#tt-grid .cell.course .cn{ font-size:11px !important; font-weight:800; line-height:1.22; display:block !important; -webkit-line-clamp:unset !important; -webkit-box-orient:unset !important; overflow:visible !important; }
+#tt-grid .cell.course .cn, #sheet-friend .cell.course .cn, #view-admin-user .cell.course .cn{ font-size:11px !important; font-weight:800; line-height:1.22; display:block !important; -webkit-line-clamp:unset !important; -webkit-box-orient:unset !important; overflow:visible !important; }
 #tt-grid .cell .room, #sheet-friend .cell .room, #view-admin-user .cell .room{ font-size:10.6px; font-weight:800; background:transparent !important; border-radius:0; padding:0; }
 #tt-grid .cell.course{ justify-content:center; }
 #tt-grid .cell.course .chg-badge.cb-cancel{ width:17px; height:17px; padding:0; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:10px; }
@@ -4038,8 +4038,8 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
             <div class="tt-dash" id="tt-week-changes" hidden></div>
             <div class="tt-dash" id="tt-deadlines" hidden></div>
             <div class="tt" id="tt-grid" role="grid" aria-label="週間時間割"></div>
-            <div class="credits-bar" id="tt-credits-bar" aria-label="今学期の合計単位数。タップで内訳を開閉"></div>
             </div>
+            <div class="credits-bar" id="tt-credits-bar" aria-label="今学期の合計単位数。タップで内訳を開閉"></div>
           </div>
 
         <script id="tt-snapshot-paint">
@@ -13850,7 +13850,7 @@ var rows = items.map(function(it){
           html += '<p class="fr-none">この友達は時間割を共有していません<span>' + esc(f.name) + "が共有をオンにすると、ここに時間割が表示されます。</span></p>";
         } else {
           /* 相手の週間時間割グリッド（自分の時間割と同じ見た目・読み取り専用） */
-          html += '<div class="panel"><div class="ph">' + esc(f.name) + adminBadgeHtml(f) + 'の時間割</div>' + friendWeekGridHTML(f) + "</div>";
+          html += '<div class="panel fr-tt-panel"><div class="ph">' + esc(f.name) + adminBadgeHtml(f) + 'の時間割</div>' + friendWeekGridHTML(f) + "</div>";
         }
         /* この友達への共有設定（案01：設定は一覧からこのシートへ集約） */
         html += '<div class="panel"><div class="ph">' + esc(f.name) + adminBadgeHtml(f) + 'への共有設定</div>' +
@@ -14092,7 +14092,11 @@ var rows = items.map(function(it){
         (cal.ov || []).forEach(function(o){ if (o && o.date === tds) ovToday[o.code] = o; });
         var visDays = TT_SHOW_SAT ? [0, 1, 2, 3, 4, 5] : [0, 1, 2, 3, 4];
         var nowP = periodNow();
-        var html = '<div class="tt" role="grid" aria-label="' + esc(f.name) + 'の週間時間割" style="grid-template-columns:28px repeat(' + visDays.length + ',minmax(0,1fr))">';
+        /* master74: 行構成は自分の時間割（renderTT）と同一にする
+           （21px 見出し＋1fr 時限行＋17px 昼休み行）。 */
+        var frRows = ["21px"];
+        PERIODS.forEach(function(p){ if (p.n > TT_MAXP) return; frRows.push("1fr"); if (p.n === 2) frRows.push("17px"); });
+        var html = '<div class="tt" role="grid" aria-label="' + esc(f.name) + 'の週間時間割" style="grid-template-rows:' + frRows.join(" ") + ';grid-template-columns:28px repeat(' + visDays.length + ',minmax(0,1fr))">';
         html += "<div></div>";
         visDays.forEach(function(i){
           var hd = parseDateStr(dateStrForWeekday(i, 0));
@@ -20277,6 +20281,27 @@ __fsRerender();
       function icalNorm(s){
         return String(s || "").replace(/[\s　]+/g, "").replace(/[Ａ-Ｚａ-ｚ０-９]/g, function(ch){ return String.fromCharCode(ch.charCodeAt(0) - 0xFEE0); }).toLowerCase();
       }
+      /* master74: Moodle の出欠モジュールが作るカレンダーイベントは、
+         活動名そのもの（多くは「出欠」）がタイトルになる。科目名
+         プレフィクスを外した最終タイトルが「出欠」と完全一致する
+         ものだけを出席系イベントとみなし、課題には入れない。
+         「出欠確認レポート」のような実課題は完全一致しないので残る。
+         手入力の課題（src 無し）には一切触らない。 */
+      function icalIsAttendanceTitle(title){
+        return icalNorm(title) === "出欠";
+      }
+      /* master74: an ical event is a Moodle attendance item when its
+         title is exactly 出欠, or -- the course-prefixed SUMMARY shape --
+         when it ENDS with the standalone word 出欠 ("<course> 出欠").
+         The suffix check also runs on the RAW title, so already-imported
+         items purge at boot even before the course data needed for
+         prefix-stripping has loaded. A genuine title merely CONTAINING
+         出欠 (出欠確認レポート) never matches. */
+      function icalIsAttendanceEvent(rawTitle, finalTitle){
+        if (icalIsAttendanceTitle(finalTitle) || icalIsAttendanceTitle(rawTitle)) return true;
+        var rawN = String(rawTitle || "").replace(/[\s\u3000]+/g, " ").trim();
+        return / 出欠$/.test(rawN);
+      }
             function icalCourseMatch(ev){
         /* 時間割に入っている科目（IN_TT）との照合。CATEGORIES・SUMMARY・
            DESCRIPTION を合わせた文の中に科目名が含まれていれば紐付ける
@@ -20407,6 +20432,13 @@ function icalFetchText(url){
             if (stripped) title = stripped;
           }
           var ex = byUid[ev.uid];
+          if (icalIsAttendanceEvent(ev.title, title)){
+            /* master74: 出欠モジュールのイベントは課題に入れない。
+               既に取り込まれている分もここで除去する（再取込不要で
+               既存ユーザーの一覧からも消える）。 */
+            if (ex){ var xi = tasks.indexOf(ex); if (xi >= 0) tasks.splice(xi, 1); delete byUid[ev.uid]; }
+            return;
+          }
           if (ex){
             ex.title = title; ex.due = ev.due;
             ex.course = m ? m.title : ""; ex.courseCode = m ? m.code : "";
@@ -20464,7 +20496,7 @@ function icalSetStatus(msg, isErr){
           if (String(text).indexOf("BEGIN:VCALENDAR") < 0) throw new Error("not-ics");
           var evs = [];
           var nowMs = Date.now(), fromMs = nowMs - 45 * 86400000, toMs = nowMs + 240 * 86400000;
-          icalParse(text).forEach(function(ev){ icalExpand(ev, fromMs, toMs).forEach(function(o){ evs.push(o); }); });
+          icalParse(text).forEach(function(ev){ icalExpand(ev, fromMs, toMs).forEach(function(o){ if (!icalIsAttendanceEvent(o.title, o.title)) evs.push(o); }); });
           var st = icalLoad();
           st.url = url; st.fetchedAt = Date.now(); st.events = evs;
           icalStore(st);
@@ -23733,9 +23765,9 @@ window.__courseCat = function(c){
 
 <style id="cellfit-fix">
 /* cellfit-fix v2 (2026-12-06): 段階フォント有効化＋科目名を一回り大きく＋帯・余白を詰めて授業セルを縦に広げる */
-#tt-grid .cell.course .cn{ font-size:11.9px !important; line-height:1.24 !important; }
-#tt-grid .cell.course .cn.f-m{ font-size:11.4px !important; line-height:1.25 !important; }
-#tt-grid .cell.course .cn.f-s{ font-size:10.4px !important; line-height:1.24 !important; letter-spacing:-.02em; }
+#tt-grid .cell.course .cn, #sheet-friend .cell.course .cn, #view-admin-user .cell.course .cn{ font-size:11.9px !important; line-height:1.24 !important; }
+#tt-grid .cell.course .cn.f-m, #sheet-friend .cell.course .cn.f-m, #view-admin-user .cell.course .cn.f-m{ font-size:11.4px !important; line-height:1.25 !important; }
+#tt-grid .cell.course .cn.f-s, #sheet-friend .cell.course .cn.f-s, #view-admin-user .cell.course .cn.f-s{ font-size:10.4px !important; line-height:1.24 !important; letter-spacing:-.02em; }
 #view-tt .tt{ gap:2px !important; }
 #view-tt .next-strip{ padding-top:5px !important; padding-bottom:5px !important; margin-bottom:4px !important; }
 #view-tt{ padding-top:0px !important; }
@@ -23772,9 +23804,32 @@ window.__courseCat = function(c){
    min-heights still apply, as before. */
 #view-tt .tt-fill{ display:flex; flex-direction:column; height:calc(100% + 110px); }
 #view-tt .tt-fill .appbar, #view-tt .tt-fill #announce-banner,
-#view-tt .tt-fill .next-strip, #view-tt .tt-fill .tt-dash,
-#view-tt .tt-fill .credits-bar{ flex:0 0 auto; }
+#view-tt .tt-fill .next-strip, #view-tt .tt-fill .tt-dash{ flex:0 0 auto; }
 #view-tt .tt-fill .tt{ flex:1 1 auto; height:auto; }
+</style>
+
+<style id="master74-fix">
+/* master74 (ITEM1): the credits bar used to live INSIDE .tt-fill
+   (height calc(100% + 110px), grid flex:1). Opening its breakdown
+   grew the bar and the difference came out of the grid: measured
+   headless at 390x844 the grid shrank 589.5 -> 540px and cells
+   89.58 -> 81.33px. The bar now sits in normal flow AFTER the
+   wrapper (see index markup), and the wrapper keeps only the
+   +20px it needs for the grid's own bottom edge, so the grid is
+   byte-identical open or closed and the view scrolls instead.
+   The old ttfill-fix guarantee (bar can never overlap the grid)
+   is preserved by construction: the bar follows the wrapper in
+   document flow. */
+#view-tt .tt-fill{ height:auto; min-height:calc(100% + 20px); }
+/* master74 (ITEM4): friend/admin week grids take the own grid's
+   metrics -- same height rule as #view-tt .tt, same centred cell
+   content. Rows come from the inline style friendWeekGridHTML now
+   emits (mirrors renderTT). */
+#sheet-friend .tt, #view-admin-user .tt{ height:calc(100svh - 252px); min-height:540px; gap:2px !important; }
+#sheet-friend .cell.course, #view-admin-user .cell.course{ justify-content:center; }
+#friend-sheet-body{ padding-left:10px; padding-right:10px; }
+.fr-tt-panel{ padding-left:0; padding-right:0; }
+.fr-tt-panel .ph{ padding-left:16px; padding-right:16px; }
 </style>
 </body>
 </html>
