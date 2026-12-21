@@ -7232,7 +7232,7 @@ var rpBtn66=document.getElementById('rev-one-report'), blBtn66=document.getEleme
             </div>
             <p style="margin:18px 8px 0;font-size:12px;line-height:1.7;color:#8a8a95;text-align:center">本アプリは、時間割・出欠・課題の管理と科目情報の閲覧ができます。履修登録など正式な手続きは大学の公式システムで行ってください。</p>
             <div style="text-align:center;padding:20px 0 8px;font-size:12px;color:#8a8a95"><a href="terms.html" style="color:#8a8a95;text-decoration:none">利用規約</a><span style="margin:0 10px;color:#c9c9d1">|</span><a href="privacy.html" style="color:#8a8a95;text-decoration:none">プライバシーポリシー</a></div>
-            <p id="web-ver" style="text-align:center;margin:0 0 10px;font-size:11px;color:#b9b9c2">Web master82</p>
+            <p id="web-ver" style="text-align:center;margin:0 0 10px;font-size:11px;color:#b9b9c2">Web master83</p>
             
           </div>
 
@@ -10461,15 +10461,23 @@ var rpBtn66=document.getElementById('rev-one-report'), blBtn66=document.getEleme
         /* master75: 表示は「限＋教室番号」だけ。対象コマの選び方は
            従来どおり（授業中はそのコマ、そうでなければ今日の次の
            コマ）。教室が無いコマは限だけ出す。対象コマが無い日は
-           バーを畳んで空にする（文言は出さない）。キャンパス内/外
+           バーを空にする（文言は出さない。master83: 畳まず領域は
+           常時確保し、セル寸法を上智の帯表示時に固定する）。キャンパス内/外
            チップはバーから撤去（表示のみの変更で、位置情報の判定・
            自動記録の仕組み自体は従来どおり）。 */
         function setStrip(c){
           var strip = main.parentElement;
           time.textContent = ""; time.title = ""; time.style.display = "none";
           if (!c){
-            main.textContent = ""; main.title = "";
-            if (strip) strip.style.display = "none";
+            main.textContent = "\u00A0"; main.title = "";
+            /* master83: 帯は畳まない。display:none で消すと .tt-fill の
+               残り高さが帯の占有分（実測 37.11px + margin 8/6）だけ増え、
+               1fr 行のグリッドが伸びてセルが上智（帯表示時）と違う
+               大きさになる（実機 2026-12-21 20:18: 帯なし pitch
+               106.5pt vs 上智・帯あり 96.7pt、差 51.3pt = 帯の占有分と
+               一致）。帯の箱は常時確保し、見た目だけ消す。セル寸法は
+               帯の有無・時刻によらず上智の帯表示時と常に一致する。 */
+            if (strip){ strip.style.display = ""; strip.style.visibility = "hidden"; }
             setNsTarget(null);
             return;
           }
@@ -10477,7 +10485,7 @@ var rpBtn66=document.getElementById('rev-one-report'), blBtn66=document.getEleme
           var label = c.period + "限" + (room ? " " + room : "");
           main.textContent = label;
           main.title = label;
-          if (strip) strip.style.display = "";
+          if (strip){ strip.style.display = ""; strip.style.visibility = ""; }
           setNsTarget(c);
         }
         if (TODAY_IDX < 0){ setStrip(null); return; }
@@ -24273,6 +24281,13 @@ window.__courseCat = function(c){
   #tt-grid .cell.course .cn.f-s, #sheet-friend .cell.course .cn.f-s, #view-admin-user .cell.course .cn.f-s{
     -webkit-line-clamp:3 !important; }
 }
+</style>
+<style id="master83-fix">
+/* master83: next-strip の箱を常時確保する（renderNextStrip の
+   master83 変更と対）。帯が空の状態でも、帯表示時と同じ高さ
+   (37px, border-box) を下限として保証し、グリッドのセル寸法が
+   帯の有無・時刻で変わらないようにする。 */
+#view-tt .next-strip{ min-height:37px; }
 </style>
 </body>
 </html>
