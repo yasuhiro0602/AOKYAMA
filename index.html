@@ -7232,7 +7232,7 @@ var rpBtn66=document.getElementById('rev-one-report'), blBtn66=document.getEleme
             </div>
             <p style="margin:18px 8px 0;font-size:12px;line-height:1.7;color:#8a8a95;text-align:center">本アプリは、時間割・出欠・課題の管理と科目情報の閲覧ができます。履修登録など正式な手続きは大学の公式システムで行ってください。</p>
             <div style="text-align:center;padding:20px 0 8px;font-size:12px;color:#8a8a95"><a href="terms.html" style="color:#8a8a95;text-decoration:none">利用規約</a><span style="margin:0 10px;color:#c9c9d1">|</span><a href="privacy.html" style="color:#8a8a95;text-decoration:none">プライバシーポリシー</a></div>
-            <p id="web-ver" style="text-align:center;margin:0 0 10px;font-size:11px;color:#b9b9c2">Web master83</p>
+            <p id="web-ver" style="text-align:center;margin:0 0 10px;font-size:11px;color:#b9b9c2">Web master84</p>
             
           </div>
 
@@ -10423,20 +10423,33 @@ var rpBtn66=document.getElementById('rev-one-report'), blBtn66=document.getEleme
       /* ---------- next-class strip (Now/Next) ----------
          master75: バーに出すのは対象コマの「限」と教室番号だけ
          （例「3限 17309」）。科目名・曜日・時刻・位置情報チップ・
-         授業なし／終了の文言は出さない。 */
+         授業なし／終了の文言は出さない。
+         master84（上智 round81 の移植・2026-12-21 21:42 康裕の指示
+         『青学も上智と同じ形にして（帯に常時、次の授業を出す）』）：
+         今日の授業が無くなっても帯は空にせず、時間割にある直近の
+         次の授業（翌日でも週末明けでも）を常に出す。空になるのは
+         今後の授業が一つも無いときだけ（その場合も master83 の
+         領域確保でグリッド寸法は変わらない）。 */
       function findNext(fromDay, fromMins){
-        for (var off = 0; off < 6; off++){
+        /* master84（上智 round81 と同じ）：探索範囲は週パターンの
+           2周分（14ステップ）。今日の残り→翌日以降を時系列順に
+           たどり、直近の次の授業を必ず拾う。次の回が休講の日は、
+           その科目の翌週の回まで届く。
+           fromDay は月=0…土=5、日曜は仮想の 6（＝次の月曜の位置）。 */
+        for (var off = 0; off < 14; off++){
           var di = (fromDay + off) % 6;
           var wkOff = Math.floor((fromDay + off) / 6);
           for (var i = 0; i < PERIODS.length; i++){
             var p = PERIODS[i];
-            if (off === 0 && p.sm <= fromMins) continue;
+            /* 開始済みの時限を飛ばすのは「今日」のときだけ（週ずれ 0）。
+               日曜（fromDay=6）は off=0 でも対象は翌月曜なので飛ばさない */
+            if (off === 0 && wkOff === 0 && p.sm <= fromMins) continue;
             var c = courseAt(di, p.n);
             if (!c) continue;
             /* 休講（その日付の自分の登録）は「次の授業」から外す */
             var chg = effChange(c.code, dateStrForWeekday(di, wkOff));
             if (chg && chg.type === "cancel") continue;
-            return { c:c, p:p, off:off };
+            return { c:c, p:p, off:off, di:di, wkOff:wkOff };
           }
         }
         return null;
@@ -10459,13 +10472,15 @@ var rpBtn66=document.getElementById('rev-one-report'), blBtn66=document.getEleme
         var main = document.getElementById("ns-main"), time = document.getElementById("ns-time");
         if (!main || !time) return;
         /* master75: 表示は「限＋教室番号」だけ。対象コマの選び方は
-           従来どおり（授業中はそのコマ、そうでなければ今日の次の
-           コマ）。教室が無いコマは限だけ出す。対象コマが無い日は
-           バーを空にする（文言は出さない。master83: 畳まず領域は
-           常時確保し、セル寸法を上智の帯表示時に固定する）。キャンパス内/外
-           チップはバーから撤去（表示のみの変更で、位置情報の判定・
-           自動記録の仕組み自体は従来どおり）。 */
-        function setStrip(c){
+           授業中はそのコマ、そうでなければ直近の次のコマ（master84:
+           今日に無ければ翌日以降・週末明けでも探す＝上智 round81 と
+           同じ）。教室は対象日の教室変更を反映する（グリッドのセルと
+           同じ解決）。教室が無いコマは限だけ出す。対象コマが一つも
+           無いときだけバーを空にする（文言は出さない。master83: 畳まず
+           領域は常時確保し、セル寸法を上智の帯表示時に固定する）。
+           キャンパス内/外チップはバーから撤去（表示のみの変更で、
+           位置情報の判定・自動記録の仕組み自体は従来どおり）。 */
+        function setStrip(c, dateStr){
           var strip = main.parentElement;
           time.textContent = ""; time.title = ""; time.style.display = "none";
           if (!c){
@@ -10481,22 +10496,38 @@ var rpBtn66=document.getElementById('rev-one-report'), blBtn66=document.getEleme
             setNsTarget(null);
             return;
           }
-          var room = cellRoom(c.room);
+          /* master84: 教室はグリッドのセルと同じ解決（対象日の
+             教室変更を反映）。dateStr は対象授業の実日付（未来日の
+             授業では今日ではなくその日の変更を見に行く）。省略時は
+             今日。（教室名なし）は教室なし扱いで限だけ出す。 */
+          var chg = effChange(c.code, dateStr || dateStrForWeekday(TODAY_IDX, 0));
+          var room = cellRoom((chg && chg.type === "room") ? chg.newRoom : c.room);
+          if (room === "（教室名なし）") room = "";
           var label = c.period + "限" + (room ? " " + room : "");
           main.textContent = label;
           main.title = label;
           if (strip){ strip.style.display = ""; strip.style.visibility = ""; }
           setNsTarget(c);
         }
-        if (TODAY_IDX < 0){ setStrip(null); return; }
+        /* master84: 日曜（TODAY_IDX=-1）は今日のコマが無いので、
+           探索起点を仮想の曜日位置 6（翌月曜）にして次の授業を探す
+           （上智 round81 と同じ） */
+        var fromDay = TODAY_IDX < 0 ? 6 : TODAY_IDX;
         var nowP = periodNow();
-        if (nowP !== null){
+        if (nowP !== null && TODAY_IDX >= 0){
           var c0 = courseAt(TODAY_IDX, nowP);
-          if (c0){ setStrip(c0); return; }
+          if (c0){
+            var chg0 = effChange(c0.code, dateStrForWeekday(TODAY_IDX, 0));
+            /* 休講の回は対象にしない（findNext 側の扱いに合わせる） */
+            if (!(chg0 && chg0.type === "cancel")){ setStrip(c0); return; }
+          }
         }
         var d = new Date(); var mins = d.getHours() * 60 + d.getMinutes();
-        var nx = findNext(TODAY_IDX, mins);
-        if (nx && nx.off === 0){ setStrip(nx.c); return; }
+        var nx = findNext(fromDay, mins);
+        /* master84（2026-12-21 21:42 康裕の指示）：今日の授業が
+           終わっても消さず、次の授業（翌日以降でも）を出す。空に
+           なるのは時間割に今後の授業が一つも無いときだけ */
+        if (nx){ setStrip(nx.c, dateStrForWeekday(nx.di, nx.wkOff)); return; }
         setStrip(null);
       }
       /* ---------- 時間割ダッシュボード：今週の変更＋近い締切 ----------
