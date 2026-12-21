@@ -7096,7 +7096,7 @@ var rpBtn66=document.getElementById('rev-one-report'), blBtn66=document.getEleme
             </div>
             <p style="margin:18px 8px 0;font-size:12px;line-height:1.7;color:#8a8a95;text-align:center">本アプリは、時間割・出欠・課題の管理と科目情報の閲覧ができます。履修登録など正式な手続きは大学の公式システムで行ってください。</p>
             <div style="text-align:center;padding:20px 0 8px;font-size:12px;color:#8a8a95"><a href="terms.html" style="color:#8a8a95;text-decoration:none">利用規約</a><span style="margin:0 10px;color:#c9c9d1">|</span><a href="privacy.html" style="color:#8a8a95;text-decoration:none">プライバシーポリシー</a></div>
-            <p id="web-ver" style="text-align:center;margin:0 0 10px;font-size:11px;color:#b9b9c2">Web master78</p>
+            <p id="web-ver" style="text-align:center;margin:0 0 10px;font-size:11px;color:#b9b9c2">Web master79</p>
             
           </div>
 
@@ -9671,6 +9671,10 @@ var rpBtn66=document.getElementById('rev-one-report'), blBtn66=document.getEleme
         g.style.gridTemplateRows = rows.join(" ");
         var visDays = TT_SHOW_SAT ? [0,1,2,3,4,5] : [0,1,2,3,4];
         g.style.gridTemplateColumns = "28px repeat(" + visDays.length + ",minmax(0,1fr))";
+        /* master79: 友だち/管理者グリッドは自分のグリッドの実測高に
+           合わせる（Komazawa 方式）。レイアウト確定済みの実高を CSS
+           変数へ記録し、friendWeekGridHTML 側の .tt が var で受ける。 */
+        try { var __gh79 = g.getBoundingClientRect().height; if (__gh79 > 100) document.documentElement.style.setProperty("--tt-grid-h", __gh79 + "px"); } catch (e) {}
         var html = "<div></div>";
         visDays.forEach(function(i){ var d = DAYS[i]; var hd = parseDateStr(dateStrForWeekday(i, 0)); html += '<div class="dh'+(i===TODAY_IDX?" today":"")+'">'+d+'<span class="dh-date">'+(hd.getMonth()+1)+"/"+hd.getDate()+"</span></div>"; });
         PERIODS.forEach(function(p,pi){
@@ -13739,6 +13743,7 @@ var rows = items.map(function(it){
         var out = [];
         (cal.tt || []).forEach(function(t){
           if (!t || t.day !== TODAY7) return;
+          if (t.period === 7 || t.od) return; /* master79: OD は20:10の授業ではない */
           var p = null;
           PERIODS.forEach(function(pp){ if (pp.n === t.period) p = pp; });
           if (!p) return;
@@ -13833,6 +13838,8 @@ var rows = items.map(function(it){
       function openFriendSheet(id){
         var f = friendById(id);
         if (!f) return;
+        /* master79: 開く直前にも自分のグリッド実測を取り直す */
+        try { var gg79 = document.getElementById("tt-grid"); var gh79 = gg79 ? gg79.getBoundingClientRect().height : 0; if (gh79 > 100) document.documentElement.style.setProperty("--tt-grid-h", gh79 + "px"); } catch (e) {}
         sheetFriendId = id;
         if (f.real) requestSharedCal(f);
         var nowD = new Date();
@@ -13954,8 +13961,17 @@ var rows = items.map(function(it){
           PERIODS.forEach(function(p){
             var c = courseAt(d, p.n);
             if (!c || isOnDemandRec(c)) return;
-            tt.push({ code:c.code, name:dispTitle(c), day:d, period:p.n, room:c.room || "" });
+            tt.push({ code:c.code, name:dispTitle(c), day:d, period:p.n, room:c.room || "", hueIdx:(typeof c.hueIdx === "number" ? c.hueIdx : hueForCode(c.code)), density:((c.density === "light" || c.density === "std" || c.density === "deep") ? c.density : "deep") });
           });
+        }
+        /* master79: オンデマンド科目も共有する（period:7 + od:true、
+           色も通常科目と同じく hueIdx/density を載せる）。旧版の
+           閲覧側には OD 行が無く、単に表示されないだけで壊れない。 */
+        for (var d2 = 0; d2 < 6; d2++){
+          var oc79 = courseAt(d2, 7);
+          if (oc79 && isOnDemandRec(oc79)){
+            tt.push({ code:oc79.code, name:dispTitle(oc79), day:d2, period:7, room:oc79.room || "", od:true, hueIdx:(typeof oc79.hueIdx === "number" ? oc79.hueIdx : hueForCode(oc79.code)), density:((oc79.density === "light" || oc79.density === "std" || oc79.density === "deep") ? oc79.density : "deep") });
+          }
         }
         var ov = [];
         var base = new Date(); base.setHours(0, 0, 0, 0);
@@ -14070,8 +14086,13 @@ var rows = items.map(function(it){
       }
       /* 相手の週間時間割グリッド：自分の時間割（renderTT）と同じ
          .tt / .cell の見た目で、相手の sharedCal.tt を曜限に並べる。
-         色は科目コードから自分の時間割と同じ規則（hueForCode＋deep）で
-         決める。今日の列には、今日の日付の ov（休講・教室変更）を
+         色は相手の公開データに載っている hueIdx/density（持ち主が
+         自分の時間割で付けた色）を優先し、無い項目は既定色
+         （hueForCode＝セージ×deep、#31A74E）で描く（master79）。
+         行数は相手のデータから導出する（下限5・上限6、OD科目が
+         あればオンデマ行）。グリッドの高さは自分のグリッドの実測
+         （--tt-grid-h）に一致させる（master79）。今日の列には、
+         今日の日付の ov（休講・教室変更）を
          自分の時間割と同じ作法（休＝バッジ＋減色地、教室変更＝
          新しい教室＋バッジ）で反映する。読み取り専用（ボタンにしない）。
          旧形式の共有データに ev（予定）が残っていても読まない（第25弾）。 */
@@ -14088,8 +14109,19 @@ var rows = items.map(function(it){
         var nowP = periodNow();
         /* master74: 行構成は自分の時間割（renderTT）と同一にする
            （22px 見出し＋1fr 時限行＋18px 昼休み行）。 */
+        /* master79: 行数は相手のデータから導出する。閲覧者の TT_MAXP を
+           流用すると相手の6限が消え、行数も相手の実態と合わなかった。
+           導出規則は自分の時間割と同じ（下限5・上限6）。 */
+        var frMaxP = 0, frHasOd = false;
+        (cal.tt || []).forEach(function(t){
+          if (!t || typeof t.period !== "number") return;
+          if (t.period === 7 || t.od) frHasOd = true;
+          else if (t.period >= 1 && t.period <= 6 && t.period > frMaxP) frMaxP = t.period;
+        });
+        var frMaxDisp = Math.min(6, Math.max(5, frMaxP));
         var frRows = ["22px"];
-        PERIODS.forEach(function(p){ if (p.n > TT_MAXP) return; frRows.push("1fr"); if (p.n === 2) frRows.push("18px"); });
+        PERIODS.forEach(function(p){ if (p.n > frMaxDisp) return; frRows.push("1fr"); if (p.n === 2) frRows.push("18px"); });
+        if (frHasOd) frRows.push("minmax(72px,.72fr)");
         var html = '<div class="tt" role="grid" aria-label="' + esc(f.name) + 'の週間時間割" style="grid-template-rows:' + frRows.join(" ") + ';grid-template-columns:28px repeat(' + visDays.length + ',minmax(0,1fr))">';
         html += "<div></div>";
         visDays.forEach(function(i){
@@ -14097,12 +14129,12 @@ var rows = items.map(function(it){
           html += '<div class="dh' + (i === TODAY7 ? " today" : "") + '">' + DAYS[i] + '<span class="dh-date">' + (hd.getMonth() + 1) + "/" + hd.getDate() + "</span></div>";
         });
         PERIODS.forEach(function(p, pi){
-          if (p.n > TT_MAXP) return;
+          if (p.n > frMaxDisp) return;
           html += '<div class="pl' + (nowP === p.n ? " now" : "") + '"><span class="pl-t pl-s">' + p.s + "</span><b>" + p.n + '</b><span class="pl-t pl-e">' + p.e + "</span></div>";
           visDays.forEach(function(di){
             var t = byCell[di + "|" + p.n];
             if (t){
-              var shim = { code:t.code, title:t.name || "", hueIdx:hueForCode(t.code), density:"deep" };
+              var shim = { code:t.code, title:t.name || "", hueIdx:(typeof t.hueIdx === "number" ? t.hueIdx : hueForCode(t.code)), density:((t.density === "light" || t.density === "std" || t.density === "deep") ? t.density : "deep") };
               var o = (di === TODAY7) ? ovToday[t.code] : null;
               var isCancel = !!(o && o.type === "cancel");
               var roomTxt = (o && o.type === "room") ? (o.room || "") : (t.room || "");
@@ -14116,6 +14148,20 @@ var rows = items.map(function(it){
           });
           if (pi === 1) html += '<div></div><div class="lunchrow">昼休み 12:30–13:20</div>';
         });
+        if (frHasOd){
+          html += '<div class="pl pl-od"><b>オンデマ</b></div>';
+          visDays.forEach(function(di){
+            var t = byCell[di + "|7"];
+            if (t){
+              var shimOd = { code:t.code, title:t.name || "", hueIdx:(typeof t.hueIdx === "number" ? t.hueIdx : hueForCode(t.code)), density:((t.density === "light" || t.density === "std" || t.density === "deep") ? t.density : "deep") };
+              html += '<div class="cell course" style="background:' + resBg(shimOd) + ";color:" + resInk(shimOd) + '" aria-label="' + esc(t.name || "") + " " + DAYS[di] + ' オンデマンド 教室 ' + esc(t.room || "") + '">' +
+                '<span class="cn' + titleCls(shimOd) + '">' + cellTitleHtml(shimOd) + "</span>" +
+                (cellRoom(t.room || "") ? '<span class="room" style="color:' + pillTextOf(shimOd) + '">' + esc(cellRoom(t.room || "")) + "</span>" : "") + "</div>";
+            } else {
+              html += '<div class="cell empty"></div>';
+            }
+          });
+        }
         html += "</div>";
         if (!(cal.tt || []).length){
           html += '<p class="share-note" style="margin-top:8px">表示できる時間割がまだ届いていません。相手がアプリを開くと同期されます。</p>';
@@ -17406,8 +17452,12 @@ var rows = items.map(function(it){
          正本として: リストに自分のものとして存在する項目には synced の印を
          付け、印付きなのに今のリストに無い項目はサーバーで削除されたもの
          として除去する。一度も確認できていない項目（未同期の端末内
-         下書き）は保持するが、印の仕組みが無かった旧版の投稿に備え、
-         投稿から5分以上経過した項目は同期済みとみなして照合対象にする。
+         下書き）は保持する。master79: 旧ルール（投稿から5分以上経過した
+         項目は同期済みとみなす）は廃止した。アップロードが届かなかった
+         端末内投稿が、取得リストに無いというだけで消えてしまい、本人の
+         唯一の控えが編集も削除もできなくなる実害を実ブラウザで再現した
+         ため。以後はサーバーで確認済み（synced）の印がある項目だけを
+         照合（除去）の対象にする。
          courseKey を渡すとその科目の項目だけが対象（__fbSetReviews 経由）。
          取得上限（100件）に達したリストでは切り捨ての可能性があるため
          その回は除去しない。 */
@@ -17423,7 +17473,7 @@ var rows = items.map(function(it){
           if (courseKey && crevKey(r.code, r.teacher) !== courseKey) return true;
           var kk = crevKey(r.code, r.teacher) + "|" + Number(r.year);
           if (present[kk]){ if (!r.synced){ r.synced = true; changed = true; } return true; }
-          if (mayPrune && (r.synced || (Date.now() - (r.ts || 0)) > 300000)){ changed = true; return false; }
+          if (mayPrune && r.synced){ changed = true; return false; }
           return true;
         });
         if (changed){
@@ -18228,7 +18278,7 @@ var rows = items.map(function(it){
           var tt = sc.tt.map(function(t){
             var c = (typeof byCode === "function") ? byCode(t.code) : null;
             if (!t.name && !c) nameMissing61 = true;
-            return { code: t.code, name: t.name || (c ? dispTitle(c) : t.code), day: t.day, period: t.period, room: t.room || (c && c.room) || "" };
+            return { code: t.code, name: t.name || (c ? dispTitle(c) : t.code), day: t.day, period: t.period, room: t.room || (c && c.room) || "", hueIdx: t.hueIdx, density: t.density, od: t.od };
           });
           /* master61-admu F2: 起動直後は COURSES が端末キャッシュ分のみで、
              他ユーザーの科目名がコードのままになることがある。全科目
@@ -19702,7 +19752,8 @@ var rows = items.map(function(it){
           return;
         }
         var h = '<div class="acard"><h3>自分のレビュー（' + mineAll.length + '件）</h3><p class="crv-note" style="margin:0 0 10px">名前は出ません（学部・学年・学期だけ表示）。後から直せます。</p>';
-        mineAll.slice().sort(function(a, b){ return b.ts - a.ts; }).forEach(function(r){
+        var sortedMine79 = mineAll.slice().sort(function(a, b){ return b.ts - a.ts; });
+        sortedMine79.forEach(function(r){
           var c = (typeof byCode === "function") ? byCode(r.code) : null;
           var title = c ? dispTitle(c) : r.code;
           h += '<div class="crv-mine-row"><div class="grow"><div class="t">' + esc(title) + '</div><div class="m">' + r.year + '年 ' + esc(r.term || "") + ' ・ 楽単 ' + (r.rakutan || "－") + '／充実 ' + (r.juujitsu || "－") + (r.failRisk ? ' ・ 落単度 ' + r.failRisk : '') + (r.testDiff ? ' ・ テスト難易度 ' + r.testDiff : '') + (r.attendance ? ' ・ 出席 ' + esc(r.attendance) : '') + (r.grade && r.grade !== "言わない" ? ' ・ ' + esc(r.grade) + 'で取得' : '') + (crevPostedLabel(r) ? ' ・ ' + crevPostedLabel(r) : '') + '</div></div>' +
@@ -19710,11 +19761,16 @@ var rows = items.map(function(it){
         });
         h += '</div>';
         body.innerHTML = h;
-        body.querySelectorAll("[data-crvedit]").forEach(function(b){
+        body.querySelectorAll("[data-crvedit]").forEach(function(b, bi79){
           b.addEventListener("click", function(){
-            var id = b.getAttribute("data-crvedit");
-            var r = null;
-            crevMineAll().forEach(function(x){ if (String(x.id) === String(id)) r = x; });
+            /* master79: 描画した行のレビューオブジェクト自を使う。
+               id で引き直す旧方式は、描画後の照合で配列から消えた
+               レビューで無言 return（タップ無反応）になる経路があった。 */
+            var r = sortedMine79[bi79] || null;
+            if (!r){
+              var id = b.getAttribute("data-crvedit");
+              crevMineAll().forEach(function(x){ if (String(x.id) === String(id)) r = x; });
+            }
             if (!r) return;
             /* master77: 起動直後はカタログが部分ロード（時間割の科目だけ）で、
                時間割に無い科目のレビューは byCode が null になり、旧コードは
@@ -19728,6 +19784,15 @@ var rows = items.map(function(it){
                       term: r.term === "秋学期" ? "autumn" : "spring",
                       day: -1, period: 0, credits: 0 };
               }
+              /* master79: 照合で全配列から消えた直後のタップでも、掴んだ
+                 レビューを端末内に差し戻してから開く（編集は必ず中身
+                 入りで開く。保存時の doc id は決定的なので二重登録に
+                 ならない）。 */
+              if (!crevMineFor(c.code, c.teacher, r.year)){
+                var cp79 = {}; for (var k79 in r) cp79[k79] = r[k79];
+                cp79.mine = true; cp79.synced = true;
+                myReviews.push(cp79);
+              }
               document.getElementById("sheet-creview-mine").classList.remove("on");
               openCreview(c, "form");
             };
@@ -19737,11 +19802,11 @@ var rows = items.map(function(it){
             } else open77();
           });
         });
-        body.querySelectorAll("[data-crvdel]").forEach(function(b){
+        body.querySelectorAll("[data-crvdel]").forEach(function(b, bi79d){
           b.addEventListener("click", function(){
             var id = b.getAttribute("data-crvdel");
-            var target = null;
-            crevMineAll().forEach(function(x){ if (String(x.id) === String(id)) target = x; });
+            var target = sortedMine79[bi79d] || null;
+            if (!target) crevMineAll().forEach(function(x){ if (String(x.id) === String(id)) target = x; });
             myReviews = myReviews.filter(function(x){ return String(x.id) !== String(id); });
             if (typeof __save === "function") __save();
             if (target) crevDeleteFromFirestore(target);
@@ -23931,7 +23996,7 @@ window.__courseCat = function(c){
 #view-tt .next-strip{ padding-top:7px !important; padding-bottom:7px !important; margin-bottom:6px !important; }
 #view-tt .tt-fill{ height:calc(100% + 20px); }
 #view-tt .tt-fill .tt{ min-height:0; }
-#sheet-friend .tt, #view-admin-user .tt{ height:calc(100svh - 211px); min-height:0; }
+#sheet-friend .tt, #view-admin-user .tt{ height:var(--tt-grid-h, calc(100svh - 211px)); min-height:0; }
 /* master76: 文字のこぼれ防止（康裕の条件）。長い科目名はこれまで
    clamp が意図的に外されており（-webkit-line-clamp:unset +
    overflow:visible の旧規則）、セルからはみ出して教室チップに
