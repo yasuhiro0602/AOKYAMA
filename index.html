@@ -4169,8 +4169,65 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
           function p2(n){ return (n < 10 ? "0" : "") + n; }
           return mon.getFullYear() + "-" + p2(mon.getMonth() + 1) + "-" + p2(mon.getDate());
         }
+        /* master80: スナップショット HTML 自身の形状（曜日ヘッダ数・
+           時限レール数・OD行の有無）を読み取る。保存時に記録された
+           グリッドのインラインテンプレート（gc/gr）があればそれが
+           正で、無い旧スナップショットは形状から renderTT と同じ式で
+           テンプレートを組み立てる。 */
+        function snapGeom(){
+          var days = 0, nP = 0, hasOd = false;
+          try {
+            var tmp80 = document.createElement("div");
+            tmp80.innerHTML = s.g;
+            days = tmp80.querySelectorAll(".dh").length;
+            hasOd = !!tmp80.querySelector(".pl-od");
+            nP = tmp80.querySelectorAll(".pl").length - (hasOd ? 1 : 0);
+          } catch (e) {}
+          if (!days) days = 5;
+          if (nP < 1) nP = 5;
+          if (nP > 6) nP = 6;
+          var rows80 = ["22px"];
+          for (var pi80 = 1; pi80 <= nP; pi80++){ rows80.push("1fr"); if (pi80 === 2) rows80.push("18px"); }
+          if (hasOd) rows80.push("minmax(72px,.72fr)");
+          return { days: days, nP: nP, hasOd: hasOd,
+                   c: (s.gc || ("28px repeat(" + days + ",minmax(0,1fr))")),
+                   r: (s.gr || rows80.join(" ")) };
+        }
         function applySnap(){
           g.innerHTML = s.g;
+          /* master80: 形と高さを確定表示に合わせてから出す。renderTT は
+             列/行テンプレートを #tt-grid のインラインスタイルで設定するが、
+             スナップショットは innerHTML しか保存・復元していなかったため、
+             復元直後は head の CSS（27px + 6列・固定行テンプレート・
+             height:calc(100svh - 252px)）で描かれ、本描画のたびに形が
+             変わっていた（実機録画 2026-12-21、実ブラウザ再現済み）。
+             テンプレートは保存値（gc/gr）か形状からの導出で復元する。
+             高さは保存時に実測した確定高（gh）があればその px を固定し
+             （帯やフォントの読み込み具合に左右されない）、無ければ
+             末尾スタイル（ttfill-fix / master76-fix / cellfit-fix）と
+             同値の flex 構成をインラインで先行適用する。どちらも
+             保護解除（lift）の時にインラインを外し、本編のレイアウト
+             へそのまま渡す（値は同等なので表示は動かない）。 */
+          try {
+            var gm80b = snapGeom();
+            g.style.gridTemplateColumns = gm80b.c;
+            g.style.gridTemplateRows = gm80b.r;
+            g.style.gap = "2px";
+            g.style.minHeight = "0";
+            var vt80 = document.getElementById("view-tt");
+            if (vt80) vt80.style.paddingTop = "2px";
+            var ns80 = document.querySelector("#view-tt .next-strip");
+            if (ns80){ ns80.style.paddingTop = "7px"; ns80.style.paddingBottom = "7px"; ns80.style.marginBottom = "6px"; }
+            if (typeof s.gh === "number" && s.gh > 100) {
+              g.style.flex = "0 0 auto";
+              g.style.height = s.gh + "px";
+            } else {
+              g.style.flex = "1 1 auto";
+              g.style.height = "auto";
+              var fill80 = document.querySelector("#view-tt .tt-fill");
+              if (fill80){ fill80.style.display = "flex"; fill80.style.flexDirection = "column"; fill80.style.height = "calc(100% + 20px)"; }
+            }
+          } catch (e) {}
           var pill = document.querySelector("#view-tt .sem-pill");
           if (pill && s.p) pill.textContent = s.p;
           var bar = document.getElementById("tt-credits-bar");
@@ -4180,6 +4237,53 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
           var dl = document.getElementById("tt-deadlines");
           if (dl && s.d != null){ dl.innerHTML = s.d; dl.hidden = !!s.dh; }
         }
+        /* master80: レスキュー（master78）が未消費の端末では、確定表示は
+           保存値でなく配置（placed）からの導出で決まる。スナップショットの
+           形状が導出結果と違うなら、描いても必ず入れ替わるので描かない
+           （スプラッシュのまま本描画を待つ。アップグレード直後の1回だけ）。
+           土曜列は保存値が boolean でない場合だけ同じ判定をする。 */
+        try {
+          if (!localStorage.getItem("aoyama-mikata-rescue78-v1")) {
+            var fsRaw80 = localStorage.getItem("aoyama-mikata-fullstate-v1::" + uid);
+            var fsObj80 = fsRaw80 ? JSON.parse(fsRaw80) : null;
+            if (fsObj80 && fsObj80.placed) {
+              var has6_80 = false, hasOd80 = false, hasSat80 = false;
+              Object.keys(fsObj80.placed).forEach(function(k80){
+                var p80 = k80.split("|");
+                if (p80[2] === "6") has6_80 = true;
+                if (p80[2] === "7") hasOd80 = true;
+                if (p80[1] === "5") hasSat80 = true;
+              });
+              var gm80 = snapGeom();
+              var mismatch80 = (gm80.nP !== (has6_80 ? 6 : 5)) || (gm80.hasOd !== hasOd80);
+              if (!mismatch80 && typeof fsObj80.ttShowSat !== "boolean")
+                mismatch80 = (gm80.days !== (hasSat80 ? 6 : 5));
+              if (mismatch80) {
+                try { localStorage.removeItem(key); } catch (e) {}
+                /* master80: 描かない場合も、空グリッド側に flex ブリッジ
+                   だけは残し、最初の本描画が head CSS の高さで一瞬
+                   描かれるのを防ぐ（解除は lift と同じ遅延方式）。 */
+                try {
+                  var gm80g = snapGeom();
+                  g.style.gridTemplateColumns = gm80g.c;
+                  g.style.gridTemplateRows = gm80g.r;
+                  g.style.gap = "2px";
+                  g.style.minHeight = "0";
+                  g.style.flex = "1 1 auto";
+                  g.style.height = "auto";
+                  var fill80g = document.querySelector("#view-tt .tt-fill");
+                  if (fill80g){ fill80g.style.display = "flex"; fill80g.style.flexDirection = "column"; fill80g.style.height = "calc(100% + 20px)"; }
+                  var vt80g = document.getElementById("view-tt");
+                  if (vt80g) vt80g.style.paddingTop = "2px";
+                  var ns80g = document.querySelector("#view-tt .next-strip");
+                  if (ns80g){ ns80g.style.paddingTop = "7px"; ns80g.style.paddingBottom = "7px"; ns80g.style.marginBottom = "6px"; }
+                  armBridgeCleanup80();
+                } catch (e) {}
+                return;
+              }
+            }
+          }
+        } catch (e) {}
         applySnap();
         window.__snapPainted = true;
         if (window.__bootMark) window.__bootMark("snap");
@@ -4203,8 +4307,37 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
           var seen = {}; for (var j = 0; j < a.length; j++) seen[a[j]] = 1;
           return b.every(function(c){ return seen[c]; });
         }
+        /* master80: スナップショット用の幾何ブリッジ（applySnap／ゲートで
+           付けたインライン）を外し、本編のレイアウトへ渡す。列/行
+           テンプレートは renderTT が自分で設定するので触らない。
+           解除を即時にすると、本描画直後・末尾 CSS 適用前の一瞬だけ
+           head CSS の高さ（calc(100svh - 252px)）に戻ってしまうため、
+           load 完了 + 1.2 秒（またはリサイズ）まで遅らせる。その時点では
+           末尾 CSS が効いており、インライン値と同等なので表示は動かない。 */
+        var bridgeDone80 = false;
+        function clearBridge80(){
+          if (bridgeDone80) return; bridgeDone80 = true;
+          try {
+            g.style.height = ""; g.style.flex = ""; g.style.gap = ""; g.style.minHeight = "";
+            var fill80l = document.querySelector("#view-tt .tt-fill");
+            if (fill80l){ fill80l.style.display = ""; fill80l.style.flexDirection = ""; fill80l.style.height = ""; }
+            var vt80l = document.getElementById("view-tt");
+            if (vt80l) vt80l.style.paddingTop = "";
+            var ns80l = document.querySelector("#view-tt .next-strip");
+            if (ns80l){ ns80l.style.paddingTop = ""; ns80l.style.paddingBottom = ""; ns80l.style.marginBottom = ""; }
+          } catch (e) {}
+        }
+        function armBridgeCleanup80(){
+          try {
+            var arm80 = function(){ setTimeout(clearBridge80, 1200); };
+            if (document.readyState === "complete") arm80();
+            else window.addEventListener("load", arm80);
+            window.addEventListener("resize", clearBridge80);
+          } catch (e) {}
+        }
         function lift(){
           if (done) return; done = true;
+          armBridgeCleanup80();
           window.__ttSnapProtect = false;
           try { mo.disconnect(); } catch (e) {}
           clearInterval(iv);
@@ -7096,7 +7229,7 @@ var rpBtn66=document.getElementById('rev-one-report'), blBtn66=document.getEleme
             </div>
             <p style="margin:18px 8px 0;font-size:12px;line-height:1.7;color:#8a8a95;text-align:center">本アプリは、時間割・出欠・課題の管理と科目情報の閲覧ができます。履修登録など正式な手続きは大学の公式システムで行ってください。</p>
             <div style="text-align:center;padding:20px 0 8px;font-size:12px;color:#8a8a95"><a href="terms.html" style="color:#8a8a95;text-decoration:none">利用規約</a><span style="margin:0 10px;color:#c9c9d1">|</span><a href="privacy.html" style="color:#8a8a95;text-decoration:none">プライバシーポリシー</a></div>
-            <p id="web-ver" style="text-align:center;margin:0 0 10px;font-size:11px;color:#b9b9c2">Web master79</p>
+            <p id="web-ver" style="text-align:center;margin:0 0 10px;font-size:11px;color:#b9b9c2">Web master80</p>
             
           </div>
 
@@ -23477,6 +23610,12 @@ await setDoc(doc(db, "users", user.uid), { termsAgreedAt: serverTimestamp(), ter
       for (var j = 0; j < hl.length; j++) { hl[j].classList.remove("today"); hl[j].classList.remove("now"); hl[j].classList.remove("nowcell"); }
       localStorage.setItem(skey, JSON.stringify({
         g: tmp.innerHTML,
+        /* master80: グリッドのインラインテンプレートも保存する。
+           次回起動の tt-snapshot-paint が確定表示と同じ形で復元する
+           ために使う（gc/gr の無い旧スナップショットは形状から導出）。 */
+        gc: g.style.gridTemplateColumns || "",
+        gr: g.style.gridTemplateRows || "",
+        gh: Math.round(g.getBoundingClientRect().height * 100) / 100,
         p: pill ? pill.textContent : "",
         c: bar ? bar.innerHTML : "",
         w: wc ? wc.innerHTML : "", wh: wc ? !!wc.hidden : true,
