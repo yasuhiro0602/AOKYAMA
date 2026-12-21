@@ -4102,13 +4102,16 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
         /* master31: 旧版の単一キーにしか無い設定を、永続セッションの
            アカウントのキーへ一度だけ移行する。このスクリプトは認証状態が
            変わる前に走るため、永続 uid は必ず最後に使ったユーザー＝
-           旧データの持ち主と一致する。移行できたら旧キーを消す。 */
+           旧データの持ち主と一致する。移行できたら旧キーを消す。
+           master82: ただし時間割スナップショット（aoyama-mikata-ttsnap-v1）
+           の移行は廃止した。旧キーの中身がゲスト／別状態の形状でも
+           アカウントのキーへ移して初回表示してしまう経路があったため
+           （audit82 シナリオC）。スナップショットの旧キーは、アカウント
+           セッションへ描かずに消去だけする（下記）。iCal の移行は
+           スナップショット描画経路ではないため従来どおり残す。 */
         if (uid){
           try {
-            var pk = "aoyama-mikata-ttsnap-v1::" + uid;
-            if (!localStorage.getItem(pk) && localStorage.getItem("aoyama-mikata-ttsnap-v1"))
-              localStorage.setItem(pk, localStorage.getItem("aoyama-mikata-ttsnap-v1"));
-            if (localStorage.getItem(pk)) localStorage.removeItem("aoyama-mikata-ttsnap-v1");
+            try { localStorage.removeItem("aoyama-mikata-ttsnap-v1"); } catch (e) {} /* master82: 移行せず消去のみ */
             var ik = "aoyama-mikata-ical-v1::" + uid;
             if (!localStorage.getItem(ik) && localStorage.getItem("aoyama-mikata-ical-v1"))
               localStorage.setItem(ik, localStorage.getItem("aoyama-mikata-ical-v1"));
@@ -7229,7 +7232,7 @@ var rpBtn66=document.getElementById('rev-one-report'), blBtn66=document.getEleme
             </div>
             <p style="margin:18px 8px 0;font-size:12px;line-height:1.7;color:#8a8a95;text-align:center">本アプリは、時間割・出欠・課題の管理と科目情報の閲覧ができます。履修登録など正式な手続きは大学の公式システムで行ってください。</p>
             <div style="text-align:center;padding:20px 0 8px;font-size:12px;color:#8a8a95"><a href="terms.html" style="color:#8a8a95;text-decoration:none">利用規約</a><span style="margin:0 10px;color:#c9c9d1">|</span><a href="privacy.html" style="color:#8a8a95;text-decoration:none">プライバシーポリシー</a></div>
-            <p id="web-ver" style="text-align:center;margin:0 0 10px;font-size:11px;color:#b9b9c2">Web master80</p>
+            <p id="web-ver" style="text-align:center;margin:0 0 10px;font-size:11px;color:#b9b9c2">Web master82</p>
             
           </div>
 
@@ -9808,6 +9811,11 @@ var rpBtn66=document.getElementById('rev-one-report'), blBtn66=document.getEleme
            合わせる（Komazawa 方式）。レイアウト確定済みの実高を CSS
            変数へ記録し、friendWeekGridHTML 側の .tt が var で受ける。 */
         try { var __gh79 = g.getBoundingClientRect().height; if (__gh79 > 100) document.documentElement.style.setProperty("--tt-grid-h", __gh79 + "px"); } catch (e) {}
+        /* master81: 友だちグリッド用に時限行・OD行の実高も記録する
+           （総高コピーは行構成の違う相手でセルが伸縮するため使わない。
+           実際に使う値は friendWeekGridHTML が開く瞬間に
+           ttRowMetrics81() で取り直す。これは未実測時の暫定値。） */
+        try { if (__gh79 > 100){ var __pl81 = g.querySelector(".pl:not(.pl-od)"); var __od81e = g.querySelector(".pl-od"); if (__pl81 && __pl81.getBoundingClientRect().height > 30) window.__ttRowM81 = { cell: __pl81.getBoundingClientRect().height, od: __od81e ? __od81e.getBoundingClientRect().height : 0 }; } } catch (e) {}
         var html = "<div></div>";
         visDays.forEach(function(i){ var d = DAYS[i]; var hd = parseDateStr(dateStrForWeekday(i, 0)); html += '<div class="dh'+(i===TODAY_IDX?" today":"")+'">'+d+'<span class="dh-date">'+(hd.getMonth()+1)+"/"+hd.getDate()+"</span></div>"; });
         PERIODS.forEach(function(p,pi){
@@ -14223,12 +14231,51 @@ var rows = items.map(function(it){
          自分の時間割で付けた色）を優先し、無い項目は既定色
          （hueForCode＝セージ×deep、#31A74E）で描く（master79）。
          行数は相手のデータから導出する（下限5・上限6、OD科目が
-         あればオンデマ行）。グリッドの高さは自分のグリッドの実測
-         （--tt-grid-h）に一致させる（master79）。今日の列には、
+         あればオンデマ行）。行の高さは自分のグリッドの実測
+         （時限行・OD行の実高、master81。総高コピーは行構成の
+         違う相手でセルが伸縮したため廃止）。今日の列には、
          今日の日付の ov（休講・教室変更）を
          自分の時間割と同じ作法（休＝バッジ＋減色地、教室変更＝
          新しい教室＋バッジ）で反映する。読み取り専用（ボタンにしない）。
          旧形式の共有データに ev（予定）が残っていても読まない（第25弾）。 */
+      /* master81: 自分のグリッドの「行」メトリクス（時限行の高さ・
+         OD行の高さ）をその場で実測する。友だちグリッドは総高コピー
+         （master79〜80）では行構成の違う相手でセルが伸縮した
+         （実機: Eito=OD行なしで +15.5%）。開く瞬間の実測が原則。
+         自分の画面が隠れている場合は一瞬だけ不可視でレイアウト
+         させて実測し、同一タスク内で即座に戻す（描画されない）。
+         これで「このセッションで自分のグリッドが一度も実測されて
+         いない」経路でも必ず実測が取れる。 */
+      function ttRowMetrics81(){
+        var g = document.getElementById("tt-grid");
+        if (!g) return window.__ttRowM81 || null;
+        function read81(){
+          var pl = g.querySelector(".pl:not(.pl-od)");
+          if (!pl) return null;
+          var cell = pl.getBoundingClientRect().height;
+          if (!(cell > 30)) return null;
+          var od = g.querySelector(".pl-od");
+          return { cell: cell, od: od ? od.getBoundingClientRect().height : 0 };
+        }
+        var m = null;
+        if (g.getBoundingClientRect().height > 100) m = read81();
+        if (!m){
+          var vt = document.getElementById("view-tt");
+          if (vt && !vt.classList.contains("on")){
+            var others = Array.prototype.slice.call(document.querySelectorAll(".view.on"));
+            var saved = others.map(function(v){ return [v, v.style.display]; });
+            others.forEach(function(v){ v.style.display = "none"; });
+            var pd = vt.style.display, pv = vt.style.visibility;
+            vt.style.visibility = "hidden";
+            vt.style.display = "block";
+            if (g.getBoundingClientRect().height > 100) m = read81();
+            vt.style.display = pd; vt.style.visibility = pv;
+            saved.forEach(function(pair){ pair[0].style.display = pair[1]; });
+          }
+        }
+        if (m) window.__ttRowM81 = m;
+        return m || window.__ttRowM81 || null;
+      }
       function friendWeekGridHTML(f){
         var cal = f._cal || {};
         var byCell = {};
@@ -14252,10 +14299,16 @@ var rows = items.map(function(it){
           else if (t.period >= 1 && t.period <= 6 && t.period > frMaxP) frMaxP = t.period;
         });
         var frMaxDisp = Math.min(6, Math.max(5, frMaxP));
+        /* master81: 行の高さは自分のグリッドの実測（時限行・OD行）を
+           そのまま使う。総高は相手の行構成で自然に決まる（height:auto）。
+           実測が取れない場合だけ従来の 1fr＋総高 var にフォールバック。 */
+        var m81 = (typeof ttRowMetrics81 === "function") ? ttRowMetrics81() : null;
+        var frCell81 = (m81 && m81.cell > 30) ? m81.cell : 0;
+        var frOd81 = frCell81 ? (m81.od > 0 ? m81.od : Math.max(72, 0.72 * m81.cell)) : 0;
         var frRows = ["22px"];
-        PERIODS.forEach(function(p){ if (p.n > frMaxDisp) return; frRows.push("1fr"); if (p.n === 2) frRows.push("18px"); });
-        if (frHasOd) frRows.push("minmax(72px,.72fr)");
-        var html = '<div class="tt" role="grid" aria-label="' + esc(f.name) + 'の週間時間割" style="grid-template-rows:' + frRows.join(" ") + ';grid-template-columns:28px repeat(' + visDays.length + ',minmax(0,1fr))">';
+        PERIODS.forEach(function(p){ if (p.n > frMaxDisp) return; frRows.push(frCell81 ? frCell81.toFixed(2) + "px" : "1fr"); if (p.n === 2) frRows.push("18px"); });
+        if (frHasOd) frRows.push(frCell81 ? frOd81.toFixed(2) + "px" : "minmax(72px,.72fr)");
+        var html = '<div class="tt" role="grid" aria-label="' + esc(f.name) + 'の週間時間割" style="grid-template-rows:' + frRows.join(" ") + ';grid-template-columns:28px repeat(' + visDays.length + ',minmax(0,1fr))' + (frCell81 ? ";height:auto" : "") + '">';
         html += "<div></div>";
         visDays.forEach(function(i){
           var hd = parseDateStr(dateStrForWeekday(i, 0));
@@ -17273,6 +17326,39 @@ var rows = items.map(function(it){
           window.__fsUid = __preUid39;
           window.__fsPreResolved = __preUid39;
         }
+        /* master82（audit82 シナリオB）: 先行解決でアカウント復元に
+           至らなかった場合は「アカウント未確定」として起動をホールド
+           する。従来はこのままゲスト用キー（全体キー）を初回復元して
+           描き、認証解決後にアカウント側へ反転していた（マーカーと
+           firebase:authUser の両方が無い場合に到達。Web/PWA は認証が
+           IndexedDB 永続化で localStorage に鍵が無く、マーカー喪失
+           だけで再現する）。ホールド中は初回復元・再描画・保存を
+           止め、認証レイヤの初回解決（onAuthStateChanged の初回
+           コールバックを受けた __fsSetAccount）が正しいキーで復元
+           する。「未解決」と「未ログインで解決」は認証レイヤの
+           初期状態で区別し、時間では推測しない。
+           ネイティブは永続化が localStorage（browserLocalPersistence）
+           のため、uid の材料が一切無ければ未ログインが確定しており、
+           従来どおり即ゲスト開始する（材料はあるがアカウントキーが
+           無い場合はネイティブでもホールドする。解決は端末内で速い）。
+           保険: Firebase モジュール自体が一度も実行されない場合
+           （CDN 不達で import が失敗しモジュール本体が走らない＝
+           __fbModuleAlive82 が立たない）だけ、10秒の見張りがゲスト
+           としてホールドを解く。モジュールが生きていれば見張りは
+           何もしない（認証レイヤの不在の検出であり、認証状態の
+           推測ではない）。 */
+        if (!window.__fsPreResolved) {
+          var __native82 = false;
+          try { var __cap82 = window.Capacitor; __native82 = !!((__cap82 && typeof __cap82.isNativePlatform === "function" && __cap82.isNativePlatform()) || location.protocol === "capacitor:"); } catch (e) {}
+          if (!(__native82 && !__preUid39)) {
+            window.__fsBootHeld82 = true;
+            setTimeout(function(){
+              if (window.__fsBootHeld82 && !window.__fbModuleAlive82) {
+                try { if (typeof window.__fsSetAccount === "function") window.__fsSetAccount(null); } catch (e) {}
+              }
+            }, 10000);
+          }
+        }
       } catch (e) {}
       var __defOv = {};
       var __currentOv = {}; /* master42（上智 #375 port）：直近に復元した ov（light 到着時の再適用用） */
@@ -17331,8 +17417,10 @@ var rows = items.map(function(it){
           __normalizePlans();
           COURSES.forEach(function(c){ c.hueIdx = hueForCode(c.code); c.density = "deep"; syncColor(c); });
           __captureDefaults();
-          __persistRestore();
-          __fsRerender();
+          /* master82: ホールド中は再復元・再描画をしない（ゲスト用
+             キーを描いてしまうため）。カタログの差し替えだけ先に
+             済ませ、復元は認証解決時の __fsSetAccount が行う。 */
+          if (!window.__fsBootHeld82) { __persistRestore(); __fsRerender(); }
           /* master55-attfix: 全科目データの到着も処理機会。起動直後に
              回収したフェンス測位は、データ未到着だとその場で判定
              できないため、到着した時点で presence を再判定する */
@@ -17350,7 +17438,9 @@ var rows = items.map(function(it){
             var mv = document.getElementById("view-map");
             if (mv && mv.classList.contains("on")) renderRoomCands();
           } catch (e) {}
-          __lightCacheWrite();
+          /* master82: ホールド中は未復元状態でライトキャッシュを
+             書き直さない（別アカウント形状の指紋が残るため）。 */
+          if (!window.__fsBootHeld82) __lightCacheWrite();
           try {
             var __prebuildHay = function(){ for (var hi = 0; hi < COURSES.length; hi++) __searchHay(COURSES[hi]); };
             if (window.requestIdleCallback) window.requestIdleCallback(__prebuildHay, { timeout: 2000 });
@@ -20015,6 +20105,10 @@ var rows = items.map(function(it){
           monthGroup: (typeof monthGroupCourses !== "undefined") ? (monthGroupCourses ? "on" : "off") : undefined };
       }
       function __save(){
+        /* master82: 起動ホールド中（アカウント未確定）は保存しない。
+           未復元の素の状態で現キーへ書くと、ゲスト／アカウント側の
+           保存済み状態を上書きしてしまうため。 */
+        if (window.__fsBootHeld82) return;
         try {
           var str = JSON.stringify(__snapshot());
           if (str === __lastSaved) return;
@@ -20257,12 +20351,21 @@ var rows = items.map(function(it){
            再描画）を1回だけ通常どおり実行する。状態は既に当該
            アカウントのものなので、復元・再描画は同内容で可視変化は
            生じない。先行解決フラグは最初の認証イベントで消費する。 */
-        if (uid === __fsUid && !window.__fsPreResolved) return;
+        /* master82: 起動ホールド中は、uid が現値と同じ（null 同士）
+           でも早期 return しない。認証の初回解決として通常の切替・
+           復元を1回実行し、ホールドを消費する。 */
+        var __held82 = !!window.__fsBootHeld82;
+        if (uid === __fsUid && !window.__fsPreResolved && !__held82) return;
         window.__fsPreResolved = null;
         /* アカウントが替わるので、共有の公開ガードを未取り込みに戻す
            （次のアカウントの取り込みが終わるまで公開しない） */
         try { if (typeof window.__shareResetHydrated === "function") window.__shareResetHydrated(); } catch (e) {}
         try { __save(); } catch (e) {}
+        /* master82: ここまで来たらアカウントは確定（uid または
+           未ログイン）。起動ホールドを解除する。上の __save は
+           ホールド中は無効化されているため、未復元の素の状態が
+           現キーへ書かれることはない。 */
+        if (__held82) window.__fsBootHeld82 = false;
         var target = uid ? __LS_KEY + "::" + uid : __LS_KEY;
         try {
           if (uid && !localStorage.getItem(target)){
@@ -20497,7 +20600,11 @@ __fsRerender();
          （復元前の素の状態のスナップショット） */
       var __factoryStr = "";
       try { __factoryStr = JSON.stringify(__snapshot()); } catch (e) {}
-      __persistRestore();
+      /* master82: アカウント未確定（ホールド中）は初回復元を遅らせる。
+         ゲスト用キーを先に復元・描画すると、認証解決後にアカウント
+         側へ反転して見えるため。復元は認証の初回解決で
+         __fsSetAccount が正しいキーに対して行う。 */
+      if (!window.__fsBootHeld82) __persistRestore();
       /* 課題の色をテーマカラーに統一（2026-11-24・1回だけ）。色を変える
          機能自体は残すので、この後に編集シートで色を付けた課題はその色で出る */
       try {
@@ -21262,6 +21369,10 @@ html, body{ overflow-x:hidden !important; }
       import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
       import { getAuth, initializeAuth, browserLocalPersistence, GoogleAuthProvider, OAuthProvider, signInWithPopup, signInWithCredential, signOut, onAuthStateChanged, reauthenticateWithPopup, reauthenticateWithCredential } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
       import { initializeFirestore, doc, getDoc, setDoc, deleteDoc, deleteField, serverTimestamp, collection, query, where, orderBy, startAt, endAt, limit, getDocs, getCountFromServer, increment } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+      /* master82: このモジュール本体が実行された印（import が全て
+         解決した場合にだけ立つ）。起動ホールドの見張りが「認証
+         レイヤの不在」を検出するために使う。 */
+      try { window.__fbModuleAlive82 = true; } catch (e) {}
 
       const firebaseConfig = {
         apiKey: "AIzaSyCid6k1iWG5aA0LHrnYajGUl8vTrCN1xYM",
