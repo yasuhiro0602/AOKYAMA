@@ -5496,6 +5496,21 @@ var rpBtn66=document.getElementById('rev-one-report'), blBtn66=document.getEleme
             function refreshMine(){
               if (window.__fbAccount && typeof window.__fbLoadMyReviews==='function'){ try { window.__fbLoadMyReviews(); } catch(e){} }
             }
+            /* round82: 口コミタブを開いた時とログイン確定時に、サーバーの
+               reviews 全体を取り込んでタブの母集団を全アカウント共通にする。
+               同一アカウントでは5分に1回まで（タブを開くたびの再取得で
+               回線を無駄にしない）。取り込み自体は ingest が担い、科目別の
+               照合削除（第54弾）は courseCode 無しの一括取り込みでは走らない。 */
+            var bulkTs=0, bulkUid='';
+            function bulkLoad(){
+              if (!window.__fbAccount || typeof window.__fbLoadReviewsBulk!=='function') return;
+              var uid=window.__fbAccount.uid||'';
+              var now=Date.now();
+              if (uid===bulkUid && now-bulkTs<300000) return;
+              bulkUid=uid; bulkTs=now;
+              try { window.__fbLoadReviewsBulk(); } catch(e){}
+            }
+            window.__fbIngestReviewsBulk=function(list){ ingest(list); };
             var loadedCodes={}, mineUid='';
             function loadCourseReviews(c){
               if (!c || !c.code || loadedCodes[c.code]) return;
@@ -5531,12 +5546,12 @@ var rpBtn66=document.getElementById('rev-one-report'), blBtn66=document.getEleme
                 realByCode={}; loadedCodes={};
                 try{ var cache2=JSON.parse(localStorage.getItem(cacheKey())||'{}'); Object.keys(cache2).forEach(function(k){ if(cache2[k] && cache2[k].reviews) realByCode[k]=cache2[k]; }); }catch(e){}
                 rebuild(); renderAll();
-                if (uid){ refreshMine(); loadAllListed(); }
+                if (uid){ refreshMine(); loadAllListed(); bulkLoad(); }
               }
             }, 1200);
             setTimeout(function(){ clearInterval(ivAcct); }, 90000);
             document.addEventListener('visibilitychange', function(){ if (!document.hidden) refreshMine(); });
-            document.querySelectorAll('[data-view="view-review"]').forEach(function(b){ b.addEventListener('click', function(){ setTimeout(function(){ refreshMine(); loadAllListed(); }, 300); }); });
+            document.querySelectorAll('[data-view="view-review"]').forEach(function(b){ b.addEventListener('click', function(){ setTimeout(function(){ refreshMine(); loadAllListed(); bulkLoad(); }, 300); }); });
             document.getElementById('rev-gate-btn').addEventListener('click', goLogin);
             document.getElementById('rev-cta').addEventListener('click', function(){
               buildPicker();
@@ -7232,7 +7247,7 @@ var rpBtn66=document.getElementById('rev-one-report'), blBtn66=document.getEleme
             </div>
             <p style="margin:18px 8px 0;font-size:12px;line-height:1.7;color:#8a8a95;text-align:center">本アプリは、時間割・出欠・課題の管理と科目情報の閲覧ができます。履修登録など正式な手続きは大学の公式システムで行ってください。</p>
             <div style="text-align:center;padding:20px 0 8px;font-size:12px;color:#8a8a95"><a href="terms.html" style="color:#8a8a95;text-decoration:none">利用規約</a><span style="margin:0 10px;color:#c9c9d1">|</span><a href="privacy.html" style="color:#8a8a95;text-decoration:none">プライバシーポリシー</a></div>
-            <p id="web-ver" style="text-align:center;margin:0 0 10px;font-size:11px;color:#b9b9c2">Web master84</p>
+            <p id="web-ver" style="text-align:center;margin:0 0 10px;font-size:11px;color:#b9b9c2">Web master85</p>
             
           </div>
 
@@ -11809,7 +11824,7 @@ var rows = items.map(function(it){
 
       /* ---------- syllabus list ---------- */
       var facFilter = "すべて";
-      var facOpen = true;
+      var facOpen = false;
       function renderFacFilter(){
         var facs = ["すべて"];
         COURSES.forEach(function(c){ var f = (c.fac || "").split(" ")[0]; if (!f || f === "（なし）") return; if (facs.indexOf(f)<0) facs.push(f); });
@@ -17511,6 +17526,7 @@ var rows = items.map(function(it){
       var CREV_ATT = ["毎回", "時々", "なし"];
       var crevRemote = {};
       var crevRemoteTs = {};
+      var crevRemoteFailTs = {};   /* master85: 取得失敗の記録（成功用とは分離） */
       var crevRemoteLoading = {};
       var crevRemoteMine = [];
       var crevShownCourse = null;
@@ -17601,6 +17617,7 @@ var rows = items.map(function(it){
         var k = crevKey(c.code, c.teacher);
         if (crevRemoteLoading[k]) return;
         if (crevRemoteTs[k] && Date.now() - crevRemoteTs[k] < 60000) return;
+        if (crevRemoteFailTs[k] && Date.now() - crevRemoteFailTs[k] < 60000) return;
         crevRemoteLoading[k] = true;
         try { window.__fbLoadReviews(c.code, c.teacher); }
         catch (e) { crevRemoteLoading[k] = false; }
@@ -17608,7 +17625,15 @@ var rows = items.map(function(it){
       window.__fbSetReviews = function(code, teacher, list){
         var k = crevKey(code, teacher);
         crevRemoteLoading[k] = false;
-        crevRemoteTs[k] = Date.now();
+        /* master85: 抑制タイムスタンプ（crevRemoteTs）は取得成功時
+           だけ打つ。失敗（list=null）では打たない。失敗の記録は
+           crevRemoteFailTs に分ける：__fbSetReviews は表示中の
+           セクションを再描画し、再描画→再バインド→再取得の連鎖に
+           なるため、失敗側のガードが無いと取得失敗が続く間ずっと
+           再取得が回り続けてしまう（repro85 で再現）。開き直しは
+           renderCreviewHub が失敗記録を消すので即再取得される。 */
+        if (Array.isArray(list)) { crevRemoteTs[k] = Date.now(); delete crevRemoteFailTs[k]; }
+        else crevRemoteFailTs[k] = Date.now();
         if (list){
           var myUid = crevMyUid();
           if (window.__ugcBlock) list = list.filter(function(r){ return !(r && r.uid && r.uid !== myUid && window.__ugcBlock.has(r.uid)); });
@@ -18064,6 +18089,7 @@ var rows = items.map(function(it){
         sub.push(crevTermLabel(c));
         if (c.credits) sub.push(c.credits + "単位");
         body.innerHTML = '<div class="crv-course-head"><div class="crv-course-title">' + esc(dispTitle(c)) + '</div><div class="crv-course-sub">' + sub.join("・") + '</div></div>' + creviewSectionHTML(c);
+        delete crevRemoteFailTs[crevKey(c.code, c.teacher)];   /* master85: 開き直しは失敗記録を消して即再取得 */
         bindCreviewSection(c);
       }
       function crvStarRow(axis, label){
@@ -22379,14 +22405,23 @@ html, body{ overflow-x:hidden !important; }
             const codes = revGroupCodesBw(code, teacher);
             const canonTeacher = revCanonBw(teacher || ((window.__LIGHT || []).find((c) => c.code === code) || {}).teacher, false);
             const byId = {};
+            const rawById = {};
             for (const cc of codes) {
               const snap = await getDocs(query(collection(db, "reviews"), where("courseCode", "==", cc), limit(100)));
               snap.forEach((d) => {
                 const r = revMap(d);
+                if (!rawById[r.id]) rawById[r.id] = r;
                 if (revCanonBw(r.teacher, false) === canonTeacher && !byId[r.id]) byId[r.id] = r;
               });
             }
-            const list = Object.values(byId).sort((a, b) => b.ts - a.ts).slice(0, 200);
+            let list = Object.values(byId).sort((a, b) => b.ts - a.ts).slice(0, 200);
+            /* round82: 教員名の正規化フィルタで全件落ちるときだけ、フィルタ無しの
+               取得結果にフォールバックする（レビューが存在するのに0件表示になる
+               経路を塞ぐ。通常時は従来どおりフィルタ結果が正）。 */
+            if (!list.length) {
+              const raw = Object.values(rawById).sort((a, b) => b.ts - a.ts).slice(0, 200);
+              if (raw.length) list = raw;
+            }
             done(list);
           } catch (e) {
             console.warn("レビューの読み込みに失敗しました", e);
@@ -22484,6 +22519,24 @@ html, body{ overflow-x:hidden !important; }
           } catch (e) {
             console.warn("全レビューの読み込みに失敗しました", e);
             done(null);
+          }
+        };
+
+        /* round82: 口コミタブ用に reviews 全体（最大1000件）を一括取得し、
+           本体側の __fbIngestReviewsBulk へ渡す。タブの表示が端末キャッシュの
+           蓄積だけに依存し、アカウントごとに件数が変わる問題への対処。
+           管理画面用の __fbLoadAllReviews（200件・管理者向け）とは別経路。 */
+        window.__fbLoadReviewsBulk = async () => {
+          if (!window.__fbAccount) return;
+          if (typeof window.__fbIngestReviewsBulk !== "function") return;
+          try {
+            const snap = await getDocs(query(collection(db, "reviews"), limit(1000)));
+            const list = [];
+            snap.forEach((d) => list.push(revMap(d)));
+            list.sort((a, b) => b.ts - a.ts);
+            try { window.__fbIngestReviewsBulk(list); } catch (e) { /* 本体側の失敗を伝播させない */ }
+          } catch (e) {
+            console.warn("口コミの一括読み込みに失敗しました", e);
           }
         };
 
@@ -24320,6 +24373,118 @@ window.__courseCat = function(c){
    帯の有無・時刻で変わらないようにする。 */
 #view-tt .next-strip{ min-height:37px; }
 </style>
+
+<script id="app-update-check">
+/* round82b (2026-12-22): アプリ内アップデート告知。起動後に本番オリジンの
+   /version.json（{latestVersion, minVersion, storeUrl}）と自分の版を比べて、
+   新しい版があればダイアログを出す。minVersion 未満は強制（「後で」無し）。
+   任意モードで「後で」/「アップデートする」を押したら、その版は24時間出さない。
+   取得失敗・Web表示・版が取れないときは黙って何もしない（ログイン等には一切触らない）。
+   自分の版は Capacitor App プラグインがあればそれを優先し、無ければ同梱の
+   __APP_VERSION（パッケージの MARKETING_VERSION と一致させること）。 */
+window.__APP_VERSION = "1.0";
+(function(){
+  var started = false;
+  function parseV(v){ return String(v || "").split(".").map(function(x){ var n = parseInt(x, 10); return isNaN(n) ? 0 : n; }); }
+  function cmpV(a, b){ var x = parseV(a), y = parseV(b), n = Math.max(x.length, y.length); for (var i = 0; i < n; i++){ var d = (x[i] || 0) - (y[i] || 0); if (d) return d; } return 0; }
+  function ownVersion(){
+    try {
+      var App = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App;
+      if (App && typeof App.getInfo === "function"){
+        return App.getInfo().then(function(info){ return (info && info.version) || window.__APP_VERSION || null; }, function(){ return window.__APP_VERSION || null; });
+      }
+    } catch (e) {}
+    return Promise.resolve(window.__APP_VERSION || null);
+  }
+  function showDialog(cfg, force){
+    if (document.getElementById("app-update-overlay")) return;
+    var ov = document.createElement("div");
+    ov.id = "app-update-overlay";
+    ov.setAttribute("style", "position:fixed;inset:0;z-index:2147483000;background:rgba(20,16,20,.55);display:flex;align-items:center;justify-content:center;padding:24px;box-sizing:border-box;");
+    var card = document.createElement("div");
+    card.setAttribute("style", "background:#fff;color:#22222a;border-radius:16px;max-width:340px;width:100%;padding:24px 20px 18px;box-sizing:border-box;font-family:-apple-system,'Hiragino Kaku Gothic ProN',sans-serif;box-shadow:0 12px 40px rgba(0,0,0,.3);");
+    var h = document.createElement("div");
+    h.textContent = "アップデートのお知らせ";
+    h.setAttribute("style", "font-size:17px;font-weight:700;margin:0 0 10px;");
+    var p = document.createElement("p");
+    p.textContent = "新しいバージョンがあります。より快適に使うために、アップデートをお願いします。";
+    p.setAttribute("style", "font-size:14px;line-height:1.7;margin:0 0 20px;color:#44444e;");
+    var btnU = document.createElement("button");
+    btnU.type = "button";
+    btnU.textContent = "アップデートする";
+    btnU.setAttribute("style", "display:block;width:100%;padding:13px 0;border:none;border-radius:10px;background:#194530;color:#fff;font-size:15px;font-weight:700;cursor:pointer;");
+    card.appendChild(h); card.appendChild(p); card.appendChild(btnU);
+    var snooze = function(){
+      try { localStorage.setItem("mikata-update-snooze-v1", JSON.stringify({ v: cfg.latestVersion, ts: Date.now() })); } catch (e) {}
+    };
+    btnU.addEventListener("click", function(){
+      try { window.open(cfg.storeUrl, "_blank"); } catch (e) {}
+      if (!force){ snooze(); if (ov.parentNode) ov.parentNode.removeChild(ov); }
+    });
+    if (!force){
+      var btnL = document.createElement("button");
+      btnL.type = "button";
+      btnL.textContent = "後で";
+      btnL.setAttribute("style", "display:block;width:100%;padding:11px 0;margin-top:8px;border:none;border-radius:10px;background:transparent;color:#666670;font-size:14px;cursor:pointer;");
+      btnL.addEventListener("click", function(){ snooze(); if (ov.parentNode) ov.parentNode.removeChild(ov); });
+      card.appendChild(btnL);
+    }
+    ov.appendChild(card);
+    document.body.appendChild(ov);
+  }
+  function fetchCfg(){
+    var url = "https://aoyama-no-mikata.sophianlife.workers.dev/version.json?t=" + Date.now();
+    /* master85-final: 青学側の1点差異（取得方法のみ、上智 r82b との唯一の
+       実装差）。本番オリジンは Access-Control-Allow-Origin を返さないため、
+       素の fetch は capacitor://localhost オリジンから CORS で遮断され、
+       実機では告知が無言で不発になる（上智 r82b にも同じ潜在問題がある）。
+       iCal 取得と同じく CapacitorHttp プラグイン経由で取得する。
+       グローバルパッチ（CapacitorHttp enabled）は従来どおり OFF のまま —
+       プラグイン API を直接呼ぶだけ。プラグインが無い環境では素の fetch
+       （従来形）に落ちる。 */
+    try {
+      var cap = window.Capacitor;
+      if (cap && typeof cap.isNativePlatform === "function" && cap.isNativePlatform() &&
+          cap.Plugins && cap.Plugins.CapacitorHttp && typeof cap.Plugins.CapacitorHttp.get === "function"){
+        return cap.Plugins.CapacitorHttp.get({ url: url, headers: { "Accept": "application/json" } }).then(function(r){
+          if (!r || typeof r.status !== "number" || r.status < 200 || r.status >= 300) throw new Error("http " + (r && r.status));
+          if (typeof r.data === "string") return JSON.parse(r.data);
+          if (r.data && typeof r.data === "object") return r.data;
+          throw new Error("empty data");
+        });
+      }
+    } catch (e) { /* 素の fetch へフォールバック */ }
+    var ctl = (typeof AbortController !== "undefined") ? new AbortController() : null;
+    var timer = ctl ? setTimeout(function(){ try { ctl.abort(); } catch (e) {} }, 5000) : null;
+    return fetch(url, { cache: "no-store", signal: ctl ? ctl.signal : undefined })
+      .then(function(r){ if (timer) clearTimeout(timer); if (!r.ok) throw new Error("http"); return r.json(); });
+  }
+  function check(){
+    if (started) return; started = true;
+    var cap = window.Capacitor;
+    if (!cap || typeof cap.isNativePlatform !== "function" || !cap.isNativePlatform()) return;
+    ownVersion().then(function(own){
+      if (!own) return;
+      fetchCfg()
+        .then(function(cfg){
+          if (!cfg || !cfg.latestVersion || !cfg.storeUrl) return;
+          var force = cfg.minVersion ? (cmpV(own, cfg.minVersion) < 0) : false;
+          if (!force && cmpV(own, cfg.latestVersion) >= 0) return;
+          if (!force){
+            try {
+              var s = JSON.parse(localStorage.getItem("mikata-update-snooze-v1") || "null");
+              if (s && s.v === cfg.latestVersion && (Date.now() - (s.ts || 0)) < 86400000) return;
+            } catch (e) {}
+          }
+          showDialog(cfg, force);
+        })
+        .catch(function(){});
+    });
+  }
+  if (document.readyState === "complete") setTimeout(check, 1800);
+  else window.addEventListener("load", function(){ setTimeout(check, 1800); });
+})();
+</script>
 </body>
 </html>
 
