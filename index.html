@@ -7247,7 +7247,7 @@ var rpBtn66=document.getElementById('rev-one-report'), blBtn66=document.getEleme
             </div>
             <p style="margin:18px 8px 0;font-size:12px;line-height:1.7;color:#8a8a95;text-align:center">本アプリは、時間割・出欠・課題の管理と科目情報の閲覧ができます。履修登録など正式な手続きは大学の公式システムで行ってください。</p>
             <div style="text-align:center;padding:20px 0 8px;font-size:12px;color:#8a8a95"><a href="terms.html" style="color:#8a8a95;text-decoration:none">利用規約</a><span style="margin:0 10px;color:#c9c9d1">|</span><a href="privacy.html" style="color:#8a8a95;text-decoration:none">プライバシーポリシー</a></div>
-            <p id="web-ver" style="text-align:center;margin:0 0 10px;font-size:11px;color:#b9b9c2">Web master85</p>
+            <p id="web-ver" style="text-align:center;margin:0 0 10px;font-size:11px;color:#b9b9c2">Web master87</p>
             
           </div>
 
@@ -7806,8 +7806,17 @@ var rpBtn66=document.getElementById('rev-one-report'), blBtn66=document.getEleme
           var mid = meetingId(c, d.sessIdx); if (next[mid]) return;
           next[mid] = { s: d.kind, src: "auto", ts: d.ts || now };
         });
+        var __attDelBefore86 = {}; Object.keys(attDel).forEach(function(mid){ __attDelBefore86[mid] = 1; });
         Object.keys(attRec).forEach(function(mid){ if (!next[mid] && !attDel[mid]) attDel[mid] = now; });
         Object.keys(next).forEach(function(mid){ delete attDel[mid]; });
+        /* master86: 自動記録は「保存時点で材料（geoAutos）が欠けていた」
+           という理由だけでは tombstone 化しない。再構築で next に入ら
+           なかった自動記録は、この保存より前に attDel が立っていた
+           （＝本人の明示削除）場合を除き、従来の記録をそのまま保持
+           する。材料欠落で過去の自動記録が消える経路を塞ぐ。 */
+        Object.keys(attRec).forEach(function(mid){
+          if (!next[mid] && attRec[mid] && attRec[mid].src === "auto" && !__attDelBefore86[mid]){ next[mid] = attRec[mid]; delete attDel[mid]; }
+        });
         /* master42（上智 #375 port）：カタログ未ロードで解決できなかった科目の記録は、削除扱いに
            せず従来の記録をそのまま保持する */
         Object.keys(__attUnresolved).forEach(function(code){
@@ -7961,10 +7970,13 @@ var rpBtn66=document.getElementById('rev-one-report'), blBtn66=document.getEleme
         for (var i=0;i<geoAutos.length;i++) if (geoAutos[i].code===code && geoAutos[i].sessIdx===sessIdx) return geoAutos[i];
         return null;
       }
-      /* A session counts as auto-recorded under exactly the same condition the
-         plan rendering uses: geo on globally and for this course. */
+      /* master86: 表示・集計上の「自動記録あり」は、記録が存在するか
+         だけで決める。全体 ON/OFF や科目別トグルの現在値に依存すると、
+         OFF にした途端に過去の自動記録が「未記録」に見えてしまう。
+         生成側のゲート（OFF の間は新しい記録を作らない）は
+         judgePresence 側に残してある。 */
       function isAutoSess(code, sessIdx){
-        return geoEnabled && geoPerCourse[code] !== false && !!autoRecordFor(code, sessIdx);
+        return !!autoRecordFor(code, sessIdx);
       }
       function initGeo(){
         IN_TT.forEach(function(code){ geoPerCourse[code] = true; });
@@ -8204,16 +8216,19 @@ var rpBtn66=document.getElementById('rev-one-report'), blBtn66=document.getEleme
         if (ch && ch.type === "cancel") return false;
         var mt = meetingsTotal(c);
         if (planConf(c) === "rule" && mt > 0){ var __gb = sessBounds(c, mt); if (idx < __gb.from || idx >= (annualOf(c) ? __gb.to : mt)) return false; } /* 計画回数を超える開催には書かない（master67-annual: 通年はこの学期の範囲で判定する）。ただし計画データ未読込で総数が 0（不明）のときはキャップしない — 従来はこの条件で、詳細を開いたことのある科目以外は自動記録が全て止まっていた。開催の回番号は meetingIdxForDate の開催日計算を正とする */
-        if (attDel[meetingId(c, idx)]) return false; /* 本人が削除した開催には自動で書き戻さない */
+        /* master86: attDel（削除マーク）は再判定の恒久ブロックにしない。
+           プレゼンス証拠が残っている開催は、再判定で自動記録を復活
+           させてよい（書けた時点で tombstone は解除する）。 */
         if (sessState[c.code] && sessState[c.code][idx]) return false;      /* 本人記録は上書きしない */
         var existingAuto = autoRecordFor(c.code, idx);
         if (existingAuto){
           /* master56-attwake: 後から届いた強い証拠（遡及の入場記録
              など）で開始時刻にいたと分かったら、自動の欠席だけを
              出席に訂正する。本人記録には一切触れない */
-          if (existingAuto.kind === "x"){ existingAuto.kind = "a"; existingAuto.ts = Date.now(); __save(); return true; }
+          if (existingAuto.kind === "x"){ existingAuto.kind = "a"; existingAuto.ts = Date.now(); delete attDel[meetingId(c, idx)]; __save(); return true; }
           return false;
         }
+        delete attDel[meetingId(c, idx)];
         geoAutos.push({ code: c.code, sessIdx: idx, kind: "a", why: "geo", ts: Date.now() });
         __save();
         return true;
@@ -8230,9 +8245,10 @@ var rpBtn66=document.getElementById('rev-one-report'), blBtn66=document.getEleme
         if (ch && ch.type === "cancel") return false;
         var mt = meetingsTotal(c);
         if (planConf(c) === "rule" && mt > 0){ var __gb = sessBounds(c, mt); if (idx < __gb.from || idx >= (annualOf(c) ? __gb.to : mt)) return false; } /* master67-annual: 通年はこの学期の範囲で判定する */
-        if (attDel[meetingId(c, idx)]) return false;
+        /* master86: 出席側と同じく、attDel は再判定の恒久ブロックにしない */
         if (sessState[c.code] && sessState[c.code][idx]) return false;
         if (autoRecordFor(c.code, idx)) return false;
+        delete attDel[meetingId(c, idx)];
         geoAutos.push({ code: c.code, sessIdx: idx, kind: "x", why: "geo", ts: Date.now() });
         __save();
         return true;
@@ -11077,7 +11093,7 @@ var rows = items.map(function(it){
             var mi = ord;
             var cur = __weekCur(__pr ? mi - __pr.from : mi);   /* master67-annual: 学期内序数で今週判定 */
             var sv = sessState[code][mi] || "";
-            var auto = (!sv && geoEnabled && geoPerCourse[code] !== false) ? autoRecordFor(code, mi) : null;
+            var auto = !sv ? autoRecordFor(code, mi) : null; /* master86: 表示は記録の有無のみ */
             if (auto){
               return extra.concat(['<li class="sess has-auto'+(cur?' cur':"")+'" data-sess="'+mi+'" role="button" tabindex="0" aria-label="第'+it.kai+'回は青山キャンパスにいた記録から自動で「'+SESS_LABEL[auto.kind]+'」と記録されています（タップで本人記録に直せます）"><span class="wn">'+it.kai+'</span><span>'+esc(topic)+'</span>'+(cur?'<span class="thisweek">今週</span>':"")+'<span class="sess-chip s'+(auto.kind==="a"?"aa":auto.kind==="x"?"ax":"al")+'" data-chip="'+mi+'"'+(cur?' style="margin-left:6px"':"")+'>'+GEO_AUTO_LABEL[auto.kind]+'</span></li>']);
             }
@@ -11151,7 +11167,7 @@ var rows = items.map(function(it){
           courseSchedHTML(c) +
           '<div class="panel"><div class="ph">成績評価</div>'+gradHtml+'</div>' +
           '<div class="panel"><div class="ph">授業計画 <span class="weekpill">'+curWeekFor(c.term)+'週目</span></div>'+planHtml+
-            (geoAutos.some(function(d){ return d.code===code && geoEnabled && geoPerCourse[code] !== false; }) ? '<p class="src-note" style="margin-top:10px;line-height:1.75"><b>自動記録</b>＝青山キャンパスにいた記録で埋まった回<br>違ったらその回をタップで修正（本人記録が優先）<br>確定は不要</p>' : '') +
+            (geoAutos.some(function(d){ return d.code===code; }) ? /* master86: 表示は記録の有無のみ */ '<p class="src-note" style="margin-top:10px;line-height:1.75"><b>自動記録</b>＝青山キャンパスにいた記録で埋まった回<br>違ったらその回をタップで修正（本人記録が優先）<br>確定は不要</p>' : '') +
             '<p class="src-note" style="margin-top:8px">'+(function(){ var __a = annualOf(c), __r3 = annualRange(c); return __a ? 'この授業は通年で全'+__a.total+'回です（'+(c.term === "spring" ? "春学期" : "秋学期")+'は第'+(__r3.from+1)+'〜'+__r3.to+'回）' : 'この授業は全'+sessionItems(c).length+'回です'; })() + (function(){ var pi = planItems(c); var np = 0, nn = 0; pi.forEach(function(x){ if (x.kind === "p") np++; if (x.kind === "n") nn++; }); var t = ""; if (np) t += "。部の概要" + np + "件"; if (nn) t += (np ? "と" : "。") + "備考" + nn + "件"; if (t) t += "は授業回数に含めていません"; return t; })() + '。進行は休講・補講で前後します。各回をタップすると、その回だけの出欠を記録できます。</p>' + (planConf(c) === 'unresolved' ? '<p class="src-note" style="margin-top:8px">この科目はシラバスの記載形式のため、授業内容と開催回の対応が確定していません。出欠は開催順に記録されます。</p>' : '') + '</div>' +
           (function(){
             var nf = {};
@@ -11250,7 +11266,7 @@ var rows = items.map(function(it){
               var code = sp.code, idx = sp.idx;
               var val = btn.getAttribute("data-sp-val") || "";
               if (!sessState[code]) sessState[code] = {};
-              if (val) sessState[code][idx] = val; else delete sessState[code][idx];
+              if (val) sessState[code][idx] = val; else { delete sessState[code][idx]; var __cc86 = byCode(code); if (__cc86) attDel[meetingId(__cc86, idx)] = Date.now(); /* master86: 明示クリアは tombstone を自分で立てる（collectAttRec の保持ルールの対象外にする） */ }
               touchSess(code, idx);
               attState[code] = sessCounts(code);
               geoAutos = geoAutos.filter(function(d){ return !(d.code === code && d.sessIdx === idx); });
@@ -11269,7 +11285,7 @@ var rows = items.map(function(it){
           function cycle(){
             if (li.__lpSuppress && Date.now() - li.__lpSuppress < 700){ li.__lpSuppress = 0; return; }
             var code2 = curCourse.code; var idx = parseInt(li.getAttribute("data-sess"), 10);
-            var auto = (!sessState[code2][idx] && geoEnabled && geoPerCourse[code2] !== false) ? autoRecordFor(code2, idx) : null;
+            var auto = !sessState[code2][idx] ? autoRecordFor(code2, idx) : null; /* master86: 表示は記録の有無のみ */
             if (auto){
               /* Fixing an auto-filled row: the tap advances from the auto value and the
                  result becomes a manual record (absolute). The auto entry is consumed,
@@ -11304,7 +11320,7 @@ var rows = items.map(function(it){
               var idx3 = parseInt(li.getAttribute("data-sess"), 10);
               var code3 = curCourse.code;
               var sv3 = sessState[code3][idx3] || "";
-              var au3 = (!sv3 && geoEnabled && geoPerCourse[code3] !== false) ? autoRecordFor(code3, idx3) : null;
+              var au3 = !sv3 ? autoRecordFor(code3, idx3) : null; /* master86: 表示は記録の有無のみ */
               openSessPick(code3, idx3, sv3 || (au3 ? au3.kind : ""));
             }, 480);
           });
@@ -11799,7 +11815,7 @@ var rows = items.map(function(it){
         var cur = s.st || "";
         var next = order[(order.indexOf(cur) + 1) % order.length];
         if (!sessState[code]) sessState[code] = {};
-        if (next) sessState[code][s.planIdx] = next; else delete sessState[code][s.planIdx];
+        if (next) sessState[code][s.planIdx] = next; else { delete sessState[code][s.planIdx]; var __cc86b = byCode(code); if (__cc86b) attDel[meetingId(__cc86b, s.planIdx)] = Date.now(); /* master86: 明示クリアは tombstone を自分で立てる */ }
         touchSess(code, s.planIdx);
         attState[code] = sessCounts(code);
         geoAutos = geoAutos.filter(function(d){ return !(d.code===code && d.sessIdx===s.planIdx); });
@@ -20846,6 +20862,28 @@ function icalFetchText(url){
           return r.text();
         });
       }
+      function icalFeedCourseLabel(ev){
+        /* master87（パッケージA）: 照合に失敗した連携課題でも、フィード
+           自身が持つ科目名を表示ラベルとして使う。第一候補は CATEGORIES
+           の先頭。それも無ければ SUMMARY の科目名プレフィクス
+           （「日本社会史Ｂ 期末レポート」形＝先頭の空白まで）を使う。
+           どちらも無ければ空のまま（ラベルは作らない）。カタログとの
+           紐付けはしないので courseCode は付けない。 */
+        var cats = ev.cats || [];
+        for (var i = 0; i < cats.length; i++){
+          var c = String(cats[i] || "").trim();
+          if (c) return c;
+        }
+        var t = String(ev.title || "").trim();
+        var sp = -1;
+        for (var j = 0; j < t.length; j++){ if (t[j] === " " || t[j] === "　"){ sp = j; break; } }
+        if (sp >= 2){
+          var head = t.slice(0, sp).trim();
+          var rest = t.slice(sp + 1).replace(/^[\s:：・\-ー―]+/, "").trim();
+          if (head && rest && head.length <= 40) return head;
+        }
+        return "";
+      }
             function icalReconcile(){
         var s = icalLoad();
         var evs = Array.isArray(s.events) ? s.events : [];
@@ -20882,9 +20920,9 @@ function icalFetchText(url){
           }
           if (ex){
             ex.title = title; ex.due = ev.due;
-            ex.course = m ? m.title : ""; ex.courseCode = m ? m.code : "";
+            ex.course = m ? m.title : icalFeedCourseLabel(ev); ex.courseCode = m ? m.code : ""; /* master87: 照合失敗時はフィードの科目名をラベルにする */
           } else {
-            tasks.push({ id: taskSeq++, title: title, course: m ? m.title : "", courseCode: m ? m.code : "",
+            tasks.push({ id: taskSeq++, title: title, course: m ? m.title : icalFeedCourseLabel(ev), courseCode: m ? m.code : "", /* master87: 照合失敗時はフィードの科目名をラベルにする */
               category: "task", due: ev.due, done: false, memo: "", color: "normal",
               remindKind: "none", remindAt: null, remindLabel: "", src: "ical", icalUid: ev.uid });
           }

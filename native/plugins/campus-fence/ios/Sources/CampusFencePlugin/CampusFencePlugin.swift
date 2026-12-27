@@ -317,9 +317,13 @@ public class CampusFencePlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
             for region in self.manager.monitoredRegions where ids.contains(region.identifier) {
                 self.manager.stopMonitoring(for: region)
             }
-            self.loadPendingFixesIfNeeded()
-            self.pendingFixes.removeAll()
-            self.persistPendingFixes()
+            // master86: OFF (unregister) must NOT discard unprocessed
+            // evidence. The pending-fix buffer (campusFence.pendingFixes.v1)
+            // is the only store of fence/SLC events the JS side has not
+            // drained yet; wiping it here destroyed attendance evidence
+            // for classes whose judgement had not run. Monitoring stops
+            // (fences above, SLC/CLMonitor below), but buffered evidence
+            // is retained and drains on the next launch / re-register.
             self.stopSLC()
             self.stopMonitor()
             call.resolve(["status": Self.authString(self.manager.authorizationStatus)])
