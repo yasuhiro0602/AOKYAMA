@@ -7247,7 +7247,7 @@ var rpBtn66=document.getElementById('rev-one-report'), blBtn66=document.getEleme
             </div>
             <p style="margin:18px 8px 0;font-size:12px;line-height:1.7;color:#8a8a95;text-align:center">本アプリは、時間割・出欠・課題の管理と科目情報の閲覧ができます。履修登録など正式な手続きは大学の公式システムで行ってください。</p>
             <div style="text-align:center;padding:20px 0 8px;font-size:12px;color:#8a8a95"><a href="terms.html" style="color:#8a8a95;text-decoration:none">利用規約</a><span style="margin:0 10px;color:#c9c9d1">|</span><a href="privacy.html" style="color:#8a8a95;text-decoration:none">プライバシーポリシー</a></div>
-            <p id="web-ver" style="text-align:center;margin:0 0 10px;font-size:11px;color:#b9b9c2">Web master87</p>
+            <p id="web-ver" style="text-align:center;margin:0 0 10px;font-size:11px;color:#b9b9c2">Web master88</p>
             
           </div>
 
@@ -7521,6 +7521,54 @@ var rpBtn66=document.getElementById('rev-one-report'), blBtn66=document.getEleme
         return w < 1 ? 1 : w;
       }
       var CUR_WEEK = 8; /* 旧互換のための残置。実際の週判定は curWeekFor(c.term) */
+      /* master88（表示専用）: 授業週の数え方。暦週ではなく、実際に授業の
+         ある週だけを数える。判定は日単位：その週の月–土のうち1日でも
+         授業日（isClassDay）があれば授業週として数え、丸ごと休みの週
+         （冬期休業の週など）だけを飛ばす。休業が週の途中から始まる週
+         （月–水まで授業がある週）は授業週として数える。学期末
+         （TERM_CLASS_END）を超えた週は数えないので、定期試験期間では
+         進まない。出席判定・開催回計算（curWeekFor / meetingDate /
+         meetingsTotal）は従来のまま一切変えない。 */
+      var TERM_CLASS_END = { spring: "2026-07-23", autumn: "2027-01-22" }; /* 公式学年暦（学部）の最終授業日：前期=補講日7/23、後期=1/22（青山は通常授業日） */
+      function classWeekFor(term){
+        var s = TERM_STARTS[term] || TERM_STARTS[TT_TERM];
+        if (!s) return curWeekFor(term);
+        var p = s.split("-");
+        var st = new Date(+p[0], +p[1] - 1, +p[2]);
+        var nw = new Date();
+        var td = new Date(nw.getFullYear(), nw.getMonth(), nw.getDate());
+        if (td < st) return 1;
+        var calW = Math.floor(Math.round((td - st) / 86400000) / 7) + 1;
+        var e = TERM_CLASS_END[term] || TERM_CLASS_END[TT_TERM];
+        if (e){
+          var ep = e.split("-");
+          var ed = new Date(+ep[0], +ep[1] - 1, +ep[2]);
+          var endW = Math.floor(Math.round((ed - st) / 86400000) / 7) + 1;
+          if (calW > endW) calW = endW;
+        }
+        var n = 0;
+        for (var w = 1; w <= calW; w++){
+          var has = false;
+          for (var i = 0; i < 6; i++){
+            var d = new Date(st.getFullYear(), st.getMonth(), st.getDate() + (w - 1) * 7 + i);
+            if (isClassDay(d)){ has = true; break; }
+          }
+          if (has) n++;
+        }
+        return n < 1 ? 1 : n;
+      }
+      /* 科目ごとの表示週：その科目の計画回数を超えない（通年は今学期分） */
+      function classWeekPillFor(c){
+        var w = classWeekFor(c.term);
+        var total = 0;
+        try {
+          var ar = (typeof annualRange === "function") ? annualRange(c) : null;
+          if (ar) total = ar.to - ar.from;
+          else if (typeof sessionItems === "function") total = sessionItems(c).length;
+        } catch (e) { total = 0; }
+        if (total > 0 && w > total) w = total;
+        return w;
+      }
 
       var COURSES = window.__LIGHT || [];
       /* ===== オンデマンド科目（第5弾） =====
@@ -11166,7 +11214,7 @@ var rows = items.map(function(it){
           '</ul>' +
           courseSchedHTML(c) +
           '<div class="panel"><div class="ph">成績評価</div>'+gradHtml+'</div>' +
-          '<div class="panel"><div class="ph">授業計画 <span class="weekpill">'+curWeekFor(c.term)+'週目</span></div>'+planHtml+
+          '<div class="panel"><div class="ph">授業計画 <span class="weekpill">'+classWeekPillFor(c)+'週目</span></div>'+planHtml+
             (geoAutos.some(function(d){ return d.code===code; }) ? /* master86: 表示は記録の有無のみ */ '<p class="src-note" style="margin-top:10px;line-height:1.75"><b>自動記録</b>＝青山キャンパスにいた記録で埋まった回<br>違ったらその回をタップで修正（本人記録が優先）<br>確定は不要</p>' : '') +
             '<p class="src-note" style="margin-top:8px">'+(function(){ var __a = annualOf(c), __r3 = annualRange(c); return __a ? 'この授業は通年で全'+__a.total+'回です（'+(c.term === "spring" ? "春学期" : "秋学期")+'は第'+(__r3.from+1)+'〜'+__r3.to+'回）' : 'この授業は全'+sessionItems(c).length+'回です'; })() + (function(){ var pi = planItems(c); var np = 0, nn = 0; pi.forEach(function(x){ if (x.kind === "p") np++; if (x.kind === "n") nn++; }); var t = ""; if (np) t += "。部の概要" + np + "件"; if (nn) t += (np ? "と" : "。") + "備考" + nn + "件"; if (t) t += "は授業回数に含めていません"; return t; })() + '。進行は休講・補講で前後します。各回をタップすると、その回だけの出欠を記録できます。</p>' + (planConf(c) === 'unresolved' ? '<p class="src-note" style="margin-top:8px">この科目はシラバスの記載形式のため、授業内容と開催回の対応が確定していません。出欠は開催順に記録されます。</p>' : '') + '</div>' +
           (function(){
